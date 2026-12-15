@@ -8,6 +8,7 @@ class _FakeService implements AssistantProviderService {
   final AssistantReply reply;
   final bool shouldFail;
   String? receivedPrompt;
+  List<AssistantContextMessage> receivedHistory = const [];
 
   @override
   Future<AssistantReply> answer(
@@ -15,6 +16,7 @@ class _FakeService implements AssistantProviderService {
     List<AssistantContextMessage> history = const <AssistantContextMessage>[],
   }) async {
     receivedPrompt = prompt;
+    receivedHistory = history;
     if (shouldFail) throw StateError('service unavailable');
     return reply;
   }
@@ -38,6 +40,31 @@ void main() {
     expect(reply.text, 'web answer');
     expect(web.receivedPrompt, 'Quais são as notícias de hoje?');
     expect(local.receivedPrompt, isNull);
+  });
+
+  test('passes recent conversation context to the local provider', () async {
+    final local = _FakeService(const AssistantReply(text: 'local answer'));
+    final web = _FakeService(const AssistantReply(text: 'web answer'));
+
+    final engine = AssistantEngine(
+      router: const AssistantRequestRouter(),
+      localService: local,
+      webService: web,
+    );
+
+    await engine.respond(
+      const AssistantRequest(
+        text: 'E qual é a próxima etapa?',
+        history: [
+          AssistantContextMessage(role: 'user', content: 'Estou a aprender Flutter.'),
+          AssistantContextMessage(role: 'assistant', content: 'Vamos estudar widgets.'),
+        ],
+      ),
+    );
+
+    expect(local.receivedHistory, hasLength(2));
+    expect(local.receivedHistory.last.content, 'Vamos estudar widgets.');
+    expect(web.receivedPrompt, isNull);
   });
 
   test('does not silently send a normal prompt online when local fails', () async {
