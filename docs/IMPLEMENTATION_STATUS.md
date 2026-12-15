@@ -8,7 +8,7 @@
 - A pesquisa verifica a conectividade durante a transferência e interrompe o pedido se perder Wi-Fi/dados móveis.
 - Instalação do modelo: Wi-Fi permitido; dados móveis apenas após uma confirmação adicional que informa o consumo aproximado de 219 MB. A transferência interrompe-se se a ligação permitida cair ou mudar para dados móveis sem autorização.
 - URLs de fontes mostrados na conversa e abertos no navegador quando o utilizador toca.
-- Memória local SQLite: guarda mensagens, datas e fontes no armazenamento privado da aplicação; o modelo local recebe até seis mensagens recentes como contexto, mas a pesquisa Web recebe apenas a pergunta atual. Não existe sincronização cloud. Existe opção para apagar o histórico.
+- Memória local SQLite: guarda mensagens, datas e fontes no armazenamento privado da aplicação; o modelo local recebe até seis mensagens recentes como contexto, mas a pesquisa Web recebe apenas a pergunta atual. O Android Auto Backup é desativado no manifesto para evitar cópia automática do histórico/modelo. Existe opção para apagar o histórico.
 - Entrada de voz através do reconhecedor de voz do Android; a transcrição preenche o campo para o utilizador rever e enviar. A voz pode usar Wi-Fi ou dados móveis.
 - Saída de voz através do motor TTS instalado no dispositivo, com suporte à conectividade Wi-Fi ou móvel quando o motor precisar de rede.
 - Agente Android inicial com propostas limitadas para marcador telefónico, SMS, email, mapas e sites. Todas exigem confirmação; a app não faz chamadas nem envia mensagens automaticamente.
