@@ -90,6 +90,13 @@ jobs:
           """
           if "<queries>" not in content:
               content = content.replace("<application", queries + "    <application", 1)
+
+          if "android:allowBackup=" not in content:
+              content = content.replace(
+                  "<application",
+                  '<application android:allowBackup="false"',
+                  1,
+              )
           manifest.write_text(content)
           PY
           yes | sdkmanager --install "ndk;27.2.12479018"
