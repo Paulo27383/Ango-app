@@ -380,10 +380,20 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       );
       await _saveMessage(assistantMessage);
       if (!mounted) return;
+      if (!mounted) return;
       setState(() {
         _state = AssistantState.speaking;
         _busy = false;
       });
+      if (reply.usedFallback) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'A pesquisa online não ficou disponível; foi usada a resposta local.',
+            ),
+          ),
+        );
+      }
     } catch (error) {
       final messageText = error.toString().contains('Wi-Fi')
           ? 'Pesquisa na Internet bloqueada: não foi detetado Wi-Fi. '
