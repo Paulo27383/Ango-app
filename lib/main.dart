@@ -104,6 +104,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     }
     if (widget.initializeDeviceServices) {
       _tts.setCompletionHandler(() {
+        _voiceNetworkSubscription?.cancel();
         if (mounted) setState(() => _ttsSpeaking = false);
       });
       _tts.setErrorHandler((_) {
@@ -444,6 +445,9 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       if (!_speechReady) {
         _speechReady = await _speech.initialize(
           onStatus: (status) {
+            if (status != 'listening') {
+              _voiceNetworkSubscription?.cancel();
+            }
             if (!mounted) return;
             setState(() {
               _state = status == 'listening'
@@ -521,6 +525,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
   Future<void> _toggleSpeechOutput() async {
     if (_ttsSpeaking) {
       await _tts.stop();
+      await _voiceNetworkSubscription?.cancel();
       if (mounted) setState(() => _ttsSpeaking = false);
       return;
     }
@@ -539,6 +544,22 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       return;
     }
     try {
+      _voiceNetworkSubscription?.cancel();
+      _voiceNetworkSubscription = Connectivity().onConnectivityChanged.listen(
+        (connections) {
+          if (!connections.contains(ConnectivityResult.wifi) && _ttsSpeaking) {
+            _tts.stop();
+            if (mounted) {
+              setState(() => _ttsSpeaking = false);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Wi-Fi perdido. A leitura de voz foi interrompida.'),
+                ),
+              );
+            }
+          }
+        },
+      );
       await _tts.setLanguage('pt-PT');
       await _tts.setSpeechRate(0.48);
       if (mounted) setState(() => _ttsSpeaking = true);
