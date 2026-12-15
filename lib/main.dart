@@ -323,13 +323,20 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       try {
         final confirmed = await _confirmAction(proposal);
         if (confirmed) {
-          final opened = await _agent.execute(proposal);
+          final needsInternet = proposal.type == AndroidActionType.maps ||
+              proposal.type == AndroidActionType.website;
+          final opened = needsInternet && !await _isOnWifi()
+              ? false
+              : await _agent.execute(proposal);
           await _saveMessage(
             ConversationMessage(
               role: 'assistant',
-              content: opened
-                  ? 'Ação autorizada: ${proposal.description}.'
-                  : 'O Android não conseguiu abrir a aplicação solicitada.',
+              content: needsInternet && !await _isOnWifi()
+                  ? 'Ação bloqueada: esta ação precisa de Internet e não foi detetado Wi-Fi. '
+                      'Nenhum dado móvel foi utilizado.'
+                  : opened
+                      ? 'Ação autorizada: ${proposal.description}.'
+                      : 'O Android não conseguiu abrir a aplicação solicitada.',
               createdAt: DateTime.now(),
             ),
           );
@@ -509,6 +516,18 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     }
     final text = _latestAssistantText;
     if (text.isEmpty) return;
+    if (!await _isOnWifi()) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Leitura de voz bloqueada sem Wi-Fi para evitar consumo de dados.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
     try {
       await _tts.setLanguage('pt-PT');
       await _tts.setSpeechRate(0.48);
