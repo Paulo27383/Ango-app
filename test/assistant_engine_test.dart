@@ -1,0 +1,60 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:podolsky/core/assistant/assistant_engine.dart';
+import 'package:podolsky/core/assistant/assistant_request.dart';
+
+class _FakeService implements AssistantProviderService {
+  _FakeService(this.reply, {this.shouldFail = false});
+
+  final AssistantReply reply;
+  final bool shouldFail;
+  String? receivedPrompt;
+
+  @override
+  Future<AssistantReply> answer(String prompt) async {
+    receivedPrompt = prompt;
+    if (shouldFail) throw StateError('service unavailable');
+    return reply;
+  }
+}
+
+void main() {
+  test('uses web for fresh questions and returns its answer', () async {
+    final local = _FakeService(const AssistantReply(text: 'local'));
+    final web = _FakeService(const AssistantReply(text: 'web answer'));
+
+    final engine = AssistantEngine(
+      router: const AssistantRequestRouter(),
+      localService: local,
+      webService: web,
+    );
+
+    final reply = await engine.respond(
+      const AssistantRequest(text: 'Quais são as notícias de hoje?'),
+    );
+
+    expect(reply.text, 'web answer');
+    expect(web.receivedPrompt, 'Quais são as notícias de hoje?');
+    expect(local.receivedPrompt, isNull);
+  });
+
+  test('falls back to local service when web is unavailable', () async {
+    final local = _FakeService(const AssistantReply(text: 'offline answer'));
+    final web = _FakeService(
+      const AssistantReply(text: ''),
+      shouldFail: true,
+    );
+
+    final engine = AssistantEngine(
+      router: const AssistantRequestRouter(),
+      localService: local,
+      webService: web,
+    );
+
+    final reply = await engine.respond(
+      const AssistantRequest(text: 'Informação atual de hoje'),
+    );
+
+    expect(reply.text, 'offline answer');
+    expect(reply.usedFallback, isTrue);
+  });
+}
