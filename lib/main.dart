@@ -380,7 +380,6 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       );
       await _saveMessage(assistantMessage);
       if (!mounted) return;
-      if (!mounted) return;
       setState(() {
         _state = AssistantState.speaking;
         _busy = false;
