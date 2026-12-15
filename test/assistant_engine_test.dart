@@ -3,10 +3,15 @@ import 'package:podolsky/core/assistant/assistant_engine.dart';
 import 'package:podolsky/core/assistant/assistant_request.dart';
 
 class _FakeService implements AssistantProviderService {
-  _FakeService(this.reply, {this.shouldFail = false});
+  _FakeService(
+    this.reply, {
+    this.shouldFail = false,
+    this.errorMessage = 'service unavailable',
+  });
 
   final AssistantReply reply;
   final bool shouldFail;
+  final String errorMessage;
   String? receivedPrompt;
   List<AssistantContextMessage> receivedHistory = const [];
 
@@ -17,7 +22,7 @@ class _FakeService implements AssistantProviderService {
   }) async {
     receivedPrompt = prompt;
     receivedHistory = history;
-    if (shouldFail) throw StateError('service unavailable');
+    if (shouldFail) throw StateError(errorMessage);
     return reply;
   }
 }
@@ -95,6 +100,7 @@ void main() {
     final web = _FakeService(
       const AssistantReply(text: ''),
       shouldFail: true,
+      errorMessage: 'Sem ligação à Internet',
     );
 
     final engine = AssistantEngine(
