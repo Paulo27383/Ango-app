@@ -36,13 +36,18 @@ class AssistantEngine {
 
     try {
       return await webService.answer(plan.query);
-    } catch (_) {
-      final fallback = await localService.answer(plan.query);
-      return AssistantReply(
-        text: fallback.text,
-        sources: fallback.sources,
-        usedFallback: true,
-      );
+    } catch (webError) {
+      try {
+        final fallback = await localService.answer(plan.query);
+        return AssistantReply(
+          text: fallback.text,
+          sources: fallback.sources,
+          usedFallback: true,
+        );
+      } catch (_) {
+        // Preserve the useful reason, such as the Wi-Fi safety block.
+        throw webError;
+      }
     }
   }
 }
