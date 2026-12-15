@@ -49,9 +49,17 @@ class AssistantRequestRouter {
         _freshnessTerms.any(normalized.contains);
 
     if (request.allowWebSearch && needsFreshInformation) {
+      final originalQuery = request.text.trim();
+      final searchQuery = originalQuery.replaceFirst(
+        RegExp(
+          r'^\\s*(pesquisa na internet|procura na internet|pesquisa online|na web)\\s*[:,-]?\\s*(sobre|por|de)?\\s*',
+          caseSensitive: false,
+        ),
+        '',
+      ).trim();
       return AssistantPlan(
         provider: AssistantProvider.web,
-        query: request.text.trim(),
+        query: searchQuery.isEmpty ? originalQuery : searchQuery,
         reason: 'A pergunta depende de informação atualizada.',
       );
     }
