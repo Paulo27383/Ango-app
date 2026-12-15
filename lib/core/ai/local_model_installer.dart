@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
@@ -7,8 +8,7 @@ import 'local_model_info.dart';
 
 typedef ModelDownloadProgress = void Function(double progress);
 
-/// Downloads the model only when the user explicitly requests installation.
-/// The temporary file is promoted only after basic GGUF and size validation.
+/// Downloads only after an explicit user action and validates the exact file.
 class LocalModelInstaller {
   LocalModelInstaller({http.Client? client})
       : _client = client ?? http.Client();
@@ -22,15 +22,14 @@ class LocalModelInstaller {
 
   Future<bool> isInstalled() async {
     final file = await modelFile();
-    if (!await file.exists()) return false;
-    return _isValidGguf(file);
+    return _isVerifiedModel(file);
   }
 
   Future<File> install({
     required ModelDownloadProgress onProgress,
   }) async {
     final destination = await modelFile();
-    if (await _isValidGguf(destination)) return destination;
+    if (await _isVerifiedModel(destination)) return destination;
 
     final partial = File('${destination.path}.part');
     if (await partial.exists()) await partial.delete();
@@ -71,31 +70,40 @@ class LocalModelInstaller {
       throw const FormatException('O ficheiro recebido está incompleto.');
     }
 
-    if (!await _isValidGguf(partial)) {
+    if (!await _isVerifiedModel(partial)) {
       await partial.delete();
-      throw const FormatException('O ficheiro recebido não é um modelo GGUF válido.');
+      throw const FormatException(
+        'A verificação SHA-256 falhou. O modelo foi rejeitado.',
+      );
     }
 
     if (await destination.exists()) await destination.delete();
     return partial.rename(destination.path);
   }
 
-  Future<bool> _isValidGguf(File file) async {
+  Future<bool> _isVerifiedModel(File file) async {
     if (!await file.exists()) return false;
     if (await file.length() < LocalModelInfo.selected.minimumFileBytes) {
       return false;
     }
+
     final handle = await file.open();
     try {
       final header = await handle.read(4);
-      return header.length == 4 &&
-          header[0] == 0x47 &&
-          header[1] == 0x47 &&
-          header[2] == 0x55 &&
-          header[3] == 0x46;
+      if (header.length != 4 ||
+          header[0] != 0x47 ||
+          header[1] != 0x47 ||
+          header[2] != 0x55 ||
+          header[3] != 0x46) {
+        return false;
+      }
     } finally {
       await handle.close();
     }
+
+    final digest = await sha256.bind(file.openRead()).first;
+    return digest.toString().toLowerCase() ==
+        LocalModelInfo.selected.sha256.toLowerCase();
   }
 
   void dispose() => _client.close();
