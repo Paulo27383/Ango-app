@@ -368,8 +368,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
             ConversationMessage(
               role: 'assistant',
               content: !internetAvailable
-                  ? 'Ação bloqueada: esta ação precisa de Internet e não foi detetado Wi-Fi. '
-                      'Nenhum dado móvel foi utilizado.'
+                  ? 'Ação bloqueada: não existe ligação à Internet. Liga o Wi-Fi ou os dados móveis.'
                   : opened
                       ? 'Ação autorizada: ${proposal.description}.'
                       : 'O Android não conseguiu abrir a aplicação solicitada.',
