@@ -13,7 +13,10 @@ class AssistantReply {
 }
 
 abstract interface class AssistantProviderService {
-  Future<AssistantReply> answer(String prompt);
+  Future<AssistantReply> answer(
+    String prompt, {
+    List<AssistantContextMessage> history = const <AssistantContextMessage>[],
+  });
 }
 
 class AssistantEngine {
@@ -31,14 +34,17 @@ class AssistantEngine {
     final plan = router.plan(request);
     if (plan.provider == AssistantProvider.local) {
       // Never send ordinary messages online as a silent fallback.
-      return localService.answer(plan.query);
+      return localService.answer(plan.query, history: request.history);
     }
 
     try {
       return await webService.answer(plan.query);
     } catch (webError) {
       try {
-        final fallback = await localService.answer(plan.query);
+        final fallback = await localService.answer(
+          plan.query,
+          history: request.history,
+        );
         return AssistantReply(
           text: fallback.text,
           sources: fallback.sources,
