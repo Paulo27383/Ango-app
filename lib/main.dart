@@ -505,8 +505,12 @@ class _AssistantHomePageState extends State<AssistantHomePage>
           break;
         }
       }
+      final internetAvailable = await _hasInternet();
       await _speech.listen(
         localeId: portugueseLocale,
+        listenOptions: stt.SpeechListenOptions(
+          onDevice: !internetAvailable,
+        ),
         onResult: (result) {
           if (!mounted) return;
           setState(() {
