@@ -500,7 +500,6 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         }
         return;
       }
-      _voiceNetworkSubscription?.cancel();
       await _speech.listen(
         onResult: (result) {
           if (!mounted) return;
@@ -533,7 +532,6 @@ class _AssistantHomePageState extends State<AssistantHomePage>
   Future<void> _toggleSpeechOutput() async {
     if (_ttsSpeaking) {
       await _tts.stop();
-      await _voiceNetworkSubscription?.cancel();
       if (mounted) setState(() => _ttsSpeaking = false);
       return;
     }
