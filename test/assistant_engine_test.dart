@@ -12,6 +12,8 @@ class _FakeService implements AssistantProviderService {
   final AssistantReply reply;
   final bool shouldFail;
   final String errorMessage;
+  @override
+  bool isReady = false;
   String? receivedPrompt;
   List<AssistantContextMessage> receivedHistory = const [];
 
