@@ -325,13 +325,14 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         if (confirmed) {
           final needsInternet = proposal.type == AndroidActionType.maps ||
               proposal.type == AndroidActionType.website;
-          final opened = needsInternet && !await _isOnWifi()
-              ? false
-              : await _agent.execute(proposal);
+          final wifiAvailable = !needsInternet || await _isOnWifi();
+          final opened = wifiAvailable
+              ? await _agent.execute(proposal)
+              : false;
           await _saveMessage(
             ConversationMessage(
               role: 'assistant',
-              content: needsInternet && !await _isOnWifi()
+              content: !wifiAvailable
                   ? 'Ação bloqueada: esta ação precisa de Internet e não foi detetado Wi-Fi. '
                       'Nenhum dado móvel foi utilizado.'
                   : opened
