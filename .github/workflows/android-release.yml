@@ -1,6 +1,6 @@
 name: PODOLSKY Android Release
 
-# Build only when explicitly requested after the project is complete.
+# Manual release only. Validation must pass before the APK is packaged.
 on:
   workflow_dispatch:
 
@@ -11,8 +11,10 @@ jobs:
   build-release:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout feature branch
         uses: actions/checkout@v4
+        with:
+          ref: feature/local-model-engine
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -23,8 +25,101 @@ jobs:
       - name: Generate Android platform files when absent
         run: |
           if [ ! -d android ]; then
+            mkdir -p /tmp/podolsky-preserve
+            for file in test/widget_test.dart analysis_options.yaml; do
+              if [ -f "$file" ]; then
+                mkdir -p "/tmp/podolsky-preserve/$(dirname "$file")"
+                cp "$file" "/tmp/podolsky-preserve/$file"
+              fi
+            done
             flutter create --platforms=android --project-name podolsky .
+            for file in test/widget_test.dart analysis_options.yaml; do
+              if [ -f "/tmp/podolsky-preserve/$file" ]; then
+                cp "/tmp/podolsky-preserve/$file" "$file"
+              fi
+            done
           fi
+
+      - name: Install PODOLSKY launcher icon
+        run: |
+          set -euo pipefail
+          RES="android/app/src/main/res"
+          mkdir -p "$RES/drawable" "$RES/values" "$RES/mipmap-anydpi-v26"
+          cp assets/android/res/drawable/ic_podolsky_foreground.xml "$RES/drawable/"
+          cp assets/android/res/values/podolsky_colors.xml "$RES/values/"
+          cp assets/android/res/mipmap-anydpi-v26/ic_launcher.xml "$RES/mipmap-anydpi-v26/"
+          cp assets/android/res/mipmap-anydpi-v26/ic_launcher_round.xml "$RES/mipmap-anydpi-v26/"
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          content = content.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@mipmap/ic_launcher"')
+          if 'android:roundIcon=' in content:
+              import re
+              content = re.sub(r'android:roundIcon="[^"]+"', 'android:roundIcon="@mipmap/ic_launcher_round"', content)
+          manifest.write_text(content)
+          PY
+
+      - name: Configure Android for local inference
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          gradle_files = [
+              Path("android/app/build.gradle"),
+              Path("android/app/build.gradle.kts"),
+          ]
+          for path in gradle_files:
+              if not path.exists():
+                  continue
+              content = path.read_text()
+              content = content.replace(
+                  "minSdk = flutter.minSdkVersion", "minSdk = 26"
+              )
+              content = content.replace(
+                  "minSdkVersion flutter.minSdkVersion", "minSdkVersion 26"
+              )
+              content = content.replace(
+                  "ndkVersion = flutter.ndkVersion",
+                  'ndkVersion = "27.2.12479018"',
+              )
+              path.write_text(content)
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          permissions = [
+              '    <uses-permission android:name="android.permission.INTERNET" />',
+              '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
+              '    <uses-permission android:name="android.permission.RECORD_AUDIO" />',
+          ]
+          for permission in permissions:
+              permission_name = permission.split('"')[1]
+              if permission_name not in content:
+                  content = content.replace(
+                      "<application", permission + "\n    <application", 1
+                  )
+
+          queries = """    <queries>
+                  <intent>
+                      <action android:name="android.speech.RecognitionService" />
+                  </intent>
+                  <intent>
+                      <action android:name="android.intent.action.TTS_SERVICE" />
+                  </intent>
+              </queries>
+          """
+          if "<queries>" not in content:
+              content = content.replace("<application", queries + "    <application", 1)
+
+          if "android:allowBackup=" not in content:
+              content = content.replace(
+                  "<application",
+                  '<application android:allowBackup="false"',
+                  1,
+              )
+          manifest.write_text(content)
+          PY
+          yes | sdkmanager --install "ndk;27.2.12479018"
 
       - name: Resolve dependencies
         run: flutter pub get
@@ -32,16 +127,53 @@ jobs:
       - name: Analyze Dart source
         run: flutter analyze
 
-      - name: Run tests
+      - name: Run automated tests
         run: flutter test
 
-      - name: Build Android APK (release)
+      - name: Build universal Android APK (release)
         run: flutter build apk --release
 
-      - name: Upload release APK
+      - name: Verify APK and prepare an extractable package
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK"
+          SIZE="$(stat -c%s "$APK")"
+          if [ "$SIZE" -lt 10000000 ]; then
+            echo "APK unexpectedly small: $SIZE bytes"
+            exit 1
+          fi
+          unzip -t "$APK"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | head -n 5
+          mkdir -p release-package
+          cp "$APK" release-package/PODOLSKY-AI-1.0.0-release.apk
+          (
+            cd release-package
+            sha256sum PODOLSKY-AI-1.0.0-release.apk > SHA256SUMS.txt
+          )
+          cat > release-package/INSTALAR.txt <<'EOF'
+          PODOLSKY AI — APK Android Release
+
+          1. Extraia este ficheiro ZIP no telefone.
+          2. Localize PODOLSKY-AI-1.0.0-release.apk.
+          3. Toque no APK e autorize a instalação desta origem, se o Android pedir.
+          4. Instale. Não abra nem extraia o APK como se fosse outro ZIP.
+
+          SHA256SUMS.txt permite confirmar a integridade do APK.
+          EOF
+          ls -lh release-package
+          test -s release-package/PODOLSKY-AI-1.0.0-release.apk
+          test -s release-package/SHA256SUMS.txt
+          test -s release-package/INSTALAR.txt
+
+      - name: Upload verified release package
         uses: actions/upload-artifact@v4
         with:
-          name: podolsky-android-release
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: PODOLSKY-AI-1.0.0-ANDROID-RELEASE
+          path: release-package/
           if-no-files-found: error
           retention-days: 14
+          compression-level: 0
