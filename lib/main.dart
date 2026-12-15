@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
@@ -79,7 +78,6 @@ class _AssistantHomePageState extends State<AssistantHomePage>
   bool _busy = false;
   bool _speechReady = false;
   bool _ttsSpeaking = false;
-  StreamSubscription<List<ConnectivityResult>>? _voiceNetworkSubscription;
   double? _downloadProgress;
 
   @override
@@ -105,7 +103,6 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     }
     if (widget.initializeDeviceServices) {
       _tts.setCompletionHandler(() {
-        unawaited(_voiceNetworkSubscription?.cancel());
         if (mounted) setState(() => _ttsSpeaking = false);
       });
       _tts.setErrorHandler((_) {
@@ -172,7 +169,6 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     _webService.dispose();
     unawaited(_localService.unload());
     if (widget.initializeDeviceServices) {
-      _voiceNetworkSubscription?.cancel();
       if (_speechReady) unawaited(_speech.stop());
       if (_ttsSpeaking) unawaited(_tts.stop());
       unawaited(_memory.close());
@@ -466,29 +462,17 @@ class _AssistantHomePageState extends State<AssistantHomePage>
   Future<void> _toggleListening() async {
     if (_speech.isListening) {
       await _speech.stop();
-      await _voiceNetworkSubscription?.cancel();
       if (mounted) setState(() => _state = AssistantState.idle);
       return;
     }
 
     try {
-      if (!await _hasInternet()) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Sem ligação à Internet. Liga o Wi-Fi ou os dados móveis.',
-              ),
-            ),
-          );
-        }
-        return;
-      }
+      // Android may use an installed offline recognizer or a network service.
+      // Do not block microphone use merely because the device is offline.
       if (!_speechReady) {
         _speechReady = await _speech.initialize(
           onStatus: (status) {
             if (status != 'listening') {
-              unawaited(_voiceNetworkSubscription?.cancel());
             }
             if (!mounted) return;
             setState(() {
@@ -517,24 +501,6 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         return;
       }
       _voiceNetworkSubscription?.cancel();
-      _voiceNetworkSubscription = Connectivity().onConnectivityChanged.listen(
-        (connections) {
-          if (!NetworkAccess.hasInternetTransport(connections) &&
-              _speech.isListening) {
-            unawaited(_speech.stop());
-            if (mounted) {
-              setState(() => _state = AssistantState.idle);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Ligação à Internet perdida. O reconhecimento de voz foi interrompido.',
-                  ),
-                ),
-              );
-            }
-          }
-        },
-      );
       await _speech.listen(
         onResult: (result) {
           if (!mounted) return;
@@ -573,33 +539,9 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     }
     final text = _latestAssistantText;
     if (text.isEmpty) return;
-    if (!await _hasInternet()) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Sem ligação à Internet. Liga o Wi-Fi ou os dados móveis.'),
-          ),
-        );
-      }
-      return;
-    }
     try {
-      _voiceNetworkSubscription?.cancel();
-      _voiceNetworkSubscription = Connectivity().onConnectivityChanged.listen(
-        (connections) {
-          if (!NetworkAccess.hasInternetTransport(connections) && _ttsSpeaking) {
-            unawaited(_tts.stop());
-            if (mounted) {
-              setState(() => _ttsSpeaking = false);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Ligação à Internet perdida. A leitura de voz foi interrompida.'),
-                ),
-              );
-            }
-          }
-        },
-      );
+      // Android TTS engines can use a downloaded offline voice or a network voice.
+      // Let the installed system engine decide; do not require Internet here.
       await _tts.setLanguage('pt-PT');
       await _tts.setSpeechRate(0.48);
       if (mounted) setState(() => _ttsSpeaking = true);
@@ -686,8 +628,9 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                 },
               ),
               const Text(
-                'O reconhecimento de voz pode usar serviços do Android e consumir dados. '
-                'A síntese de voz usa o motor instalado no dispositivo.',
+                'O reconhecimento de voz usa o serviço do Android e pode enviar áudio '
+                'para reconhecimento online, consumindo dados móveis. A síntese de voz '
+                'depende da voz instalada e pode funcionar offline ou online.',
                 style: TextStyle(fontSize: 12, color: Color(0xFF8292A8)),
               ),
             ],
