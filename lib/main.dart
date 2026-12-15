@@ -498,7 +498,15 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         }
         return;
       }
+      String? portugueseLocale;
+      for (final locale in await _speech.locales()) {
+        if (locale.localeId.toLowerCase().startsWith('pt')) {
+          portugueseLocale = locale.localeId;
+          break;
+        }
+      }
       await _speech.listen(
+        localeId: portugueseLocale,
         onResult: (result) {
           if (!mounted) return;
           setState(() {
