@@ -15,7 +15,7 @@
 
 ## Limitações e trabalho pendente
 - O reconhecimento de voz usa o serviço de reconhecimento disponibilizado pelo Android e pode depender de Internet, idioma instalado e definições do telefone. Não é garantidamente offline.
-- A síntese de voz depende de um motor/voz português instalado no Android; o comportamento offline depende desse motor.
+- A síntese de voz depende de um motor/voz português instalado no Android; por segurança, o botão de leitura também exige Wi-Fi para evitar que um motor de voz descarregue dados móveis.
 - O agente ainda não abre arbitrariamente aplicações instaladas, não executa tarefas em segundo plano e não controla o telefone por acessibilidade. Só propõe as ações explicitamente suportadas no código.
 - A pesquisa Web só é executada em Wi-Fi; sem Wi-Fi é bloqueada para evitar dados móveis. Depende da página HTML pública do DuckDuckGo; bloqueios, CAPTCHA ou alterações de HTML podem interrompê-la.
 - A memória SQLite guarda o histórico em texto no armazenamento privado da aplicação; ainda não existe encriptação própria nem pesquisa semântica.
