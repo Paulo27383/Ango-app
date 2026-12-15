@@ -1,9 +1,15 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:url_launcher/url_launcher.dart';
 
+import 'core/agent/android_agent_service.dart';
 import 'core/ai/local_llama_service.dart';
 import 'core/ai/local_model_installer.dart';
 import 'core/assistant/assistant_engine.dart';
 import 'core/assistant/assistant_request.dart';
+import 'core/memory/conversation_store.dart';
 import 'core/web/duckduckgo_search_service.dart';
 
 void main() {
@@ -37,7 +43,13 @@ class PodolskyApp extends StatelessWidget {
 enum AssistantState { idle, listening, thinking, speaking }
 
 class AssistantHomePage extends StatefulWidget {
-  const AssistantHomePage({super.key});
+  const AssistantHomePage({
+    super.key,
+    this.initializeDeviceServices = true,
+  });
+
+  /// Allows widget tests to render the UI without invoking Android plugins.
+  final bool initializeDeviceServices;
 
   @override
   State<AssistantHomePage> createState() => _AssistantHomePageState();
@@ -51,12 +63,19 @@ class _AssistantHomePageState extends State<AssistantHomePage>
   late final DuckDuckGoSearchService _webService;
   late final AssistantEngine _engine;
 
-  AssistantState _state = AssistantState.idle;
+  final ConversationStore _memory = ConversationStore();
+  final AndroidAgentService _agent = AndroidAgentService();
+  final FlutterTts _tts = FlutterTts();
+  final stt.SpeechToText _speech = stt.SpeechToText();
   final TextEditingController _messageController = TextEditingController();
-  String _reply = '';
+
+  AssistantState _state = AssistantState.idle;
+  List<ConversationMessage> _messages = [];
   String _modelStatus = 'A verificar modelo local…';
   bool _modelReady = false;
   bool _busy = false;
+  bool _speechReady = false;
+  bool _ttsSpeaking = false;
   double? _downloadProgress;
 
   @override
@@ -70,11 +89,49 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     _localService = LocalLlamaService();
     _webService = DuckDuckGoSearchService();
     _engine = AssistantEngine(
-      router: AssistantRequestRouter(),
+      router: const AssistantRequestRouter(),
       localService: _localService,
       webService: _webService,
     );
-    _checkLocalModel();
+    if (widget.initializeDeviceServices) {
+      _loadHistory();
+      _checkLocalModel();
+    } else {
+      _modelStatus = 'Serviços do dispositivo desativados no teste';
+    }
+    _tts.setCompletionHandler(() {
+      if (mounted) setState(() => _ttsSpeaking = false);
+    });
+    _tts.setErrorHandler((_) {
+      if (mounted) setState(() => _ttsSpeaking = false);
+    });
+  }
+
+  Future<void> _loadHistory() async {
+    try {
+      final history = await _memory.recent();
+      if (mounted) setState(() => _messages = history);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _modelStatus = 'Memória local indisponível: $error');
+      }
+    }
+  }
+
+  Future<void> _saveMessage(ConversationMessage message) async {
+    if (!widget.initializeDeviceServices) return;
+    try {
+      await _memory.save(message);
+      if (mounted) {
+        setState(() => _messages = [..._messages, message]);
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Não foi possível guardar a conversa: $error')),
+        );
+      }
+    }
   }
 
   Future<void> _checkLocalModel() async {
@@ -107,6 +164,9 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     _installer.dispose();
     _webService.dispose();
     _localService.unload();
+    _speech.stop();
+    _tts.stop();
+    _memory.close();
     super.dispose();
   }
 
@@ -123,6 +183,11 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     }
   }
 
+  Future<bool> _isOnWifi() async {
+    final connections = await Connectivity().checkConnectivity();
+    return connections.contains(ConnectivityResult.wifi);
+  }
+
   Future<void> _installModel() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -130,9 +195,9 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         title: const Text('Instalar cérebro local'),
         content: const Text(
           'O SmolLM2 360M Q2_K ocupa aproximadamente 219 MB. '
-          'O download só começa depois desta confirmação. '
-          'Para evitar gastar dados móveis, continua apenas quando '
-          'estiveres ligado a uma rede Wi-Fi.',
+          'A aplicação só inicia o download se detetar Wi-Fi. '
+          'Se a ligação mudar para dados móveis durante a transferência, '
+          'o download será interrompido.',
         ),
         actions: [
           TextButton(
@@ -141,12 +206,32 @@ class _AssistantHomePageState extends State<AssistantHomePage>
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Estou em Wi-Fi — instalar'),
+            child: const Text('Verificar Wi-Fi e instalar'),
           ),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
+
+    try {
+      if (!await _isOnWifi()) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Wi-Fi não detetado. Nenhum dado móvel será usado.'),
+          ),
+        );
+        return;
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível confirmar o Wi-Fi. Download bloqueado.'),
+        ),
+      );
+      return;
+    }
 
     setState(() {
       _busy = true;
@@ -181,6 +266,31 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     }
   }
 
+  Future<bool> _confirmAction(AndroidActionProposal proposal) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Confirmar ação Android'),
+            content: Text(
+              '${proposal.description}.\n\n'
+              'A PODOLSKY vai apenas abrir a aplicação correspondente. '
+              'Não fará chamadas nem enviará mensagens por ti.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Confirmar e abrir'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
   Future<void> _sendText() async {
     final message = _messageController.text.trim();
     if (message.isEmpty || _busy) return;
@@ -190,32 +300,209 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     setState(() {
       _busy = true;
       _state = AssistantState.thinking;
-      _reply = '';
     });
+
+    await _saveMessage(
+      ConversationMessage(
+        role: 'user',
+        content: message,
+        createdAt: DateTime.now(),
+      ),
+    );
+
+    final proposal = _agent.propose(message);
+    if (proposal != null) {
+      try {
+        final confirmed = await _confirmAction(proposal);
+        if (confirmed) {
+          final opened = await _agent.execute(proposal);
+          await _saveMessage(
+            ConversationMessage(
+              role: 'assistant',
+              content: opened
+                  ? 'Ação autorizada: ${proposal.description}.'
+                  : 'O Android não conseguiu abrir a aplicação solicitada.',
+              createdAt: DateTime.now(),
+            ),
+          );
+        } else {
+          await _saveMessage(
+            ConversationMessage(
+              role: 'assistant',
+              content: 'Ação cancelada. Não foi executada nenhuma operação.',
+              createdAt: DateTime.now(),
+            ),
+          );
+        }
+      } catch (error) {
+        await _saveMessage(
+          ConversationMessage(
+            role: 'assistant',
+            content: 'Não foi possível executar a ação: $error',
+            createdAt: DateTime.now(),
+          ),
+        );
+      }
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _state = AssistantState.idle;
+        });
+      }
+      return;
+    }
 
     try {
       final reply = await _engine.respond(
         AssistantRequest(text: message, allowWebSearch: true),
       );
+      final assistantMessage = ConversationMessage(
+        role: 'assistant',
+        content: reply.text,
+        createdAt: DateTime.now(),
+        sources: reply.sources,
+      );
+      await _saveMessage(assistantMessage);
       if (!mounted) return;
       setState(() {
-        _reply = reply.text;
         _state = AssistantState.speaking;
         _busy = false;
       });
     } catch (error) {
+      final messageText = _modelReady
+          ? 'Não consegui concluir a resposta. Verifica a ligação e tenta novamente.'
+          : 'O modelo local ainda não está instalado. Para usar a pesquisa '
+              'na Internet, começa a mensagem com “pesquisa na internet”. '
+              'Mensagens comuns não são enviadas online automaticamente.\n\n'
+              'Detalhe: $error';
+      await _saveMessage(
+        ConversationMessage(
+          role: 'assistant',
+          content: messageText,
+          createdAt: DateTime.now(),
+        ),
+      );
       if (!mounted) return;
       setState(() {
-        _reply = _modelReady
-            ? 'Não consegui concluir a resposta. Verifica a ligação e tenta novamente.'
-            : 'O modelo local ainda não está instalado. Para usar a pesquisa '
-                'na Internet, começa a mensagem com “pesquisa na internet”. '
-                'O resto das mensagens não é enviado online automaticamente. '
-                '\n\nDetalhe: $error';
         _state = AssistantState.idle;
         _busy = false;
       });
     }
+  }
+
+  Future<void> _toggleListening() async {
+    if (_speech.isListening) {
+      await _speech.stop();
+      if (mounted) setState(() => _state = AssistantState.idle);
+      return;
+    }
+
+    try {
+      if (!_speechReady) {
+        _speechReady = await _speech.initialize(
+          onStatus: (status) {
+            if (!mounted) return;
+            setState(() {
+              _state = status == 'listening'
+                  ? AssistantState.listening
+                  : AssistantState.idle;
+            });
+          },
+          onError: (error) {
+            if (!mounted) return;
+            setState(() => _state = AssistantState.idle);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Reconhecimento de voz: ${error.errorMsg}')),
+            );
+          },
+        );
+      }
+      if (!_speechReady) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('O reconhecimento de voz não está disponível neste aparelho.'),
+            ),
+          );
+        }
+        return;
+      }
+      await _speech.listen(
+        onResult: (result) {
+          if (!mounted) return;
+          setState(() {
+            _messageController.text = result.recognizedWords;
+            _messageController.selection = TextSelection.collapsed(
+              offset: _messageController.text.length,
+            );
+          });
+        },
+      );
+      if (mounted) setState(() => _state = AssistantState.listening);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _state = AssistantState.idle);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Não foi possível iniciar o microfone: $error')),
+        );
+      }
+    }
+  }
+
+  String get _latestAssistantText {
+    for (final message in _messages.reversed) {
+      if (message.role == 'assistant') return message.content;
+    }
+    return '';
+  }
+
+  Future<void> _toggleSpeechOutput() async {
+    if (_ttsSpeaking) {
+      await _tts.stop();
+      if (mounted) setState(() => _ttsSpeaking = false);
+      return;
+    }
+    final text = _latestAssistantText;
+    if (text.isEmpty) return;
+    try {
+      await _tts.setLanguage('pt-PT');
+      await _tts.setSpeechRate(0.48);
+      if (mounted) setState(() => _ttsSpeaking = true);
+      await _tts.speak(text);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _ttsSpeaking = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Síntese de voz indisponível: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _clearMemory() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Apagar memória local?'),
+        content: const Text(
+          'Isto apaga o histórico de conversas guardado neste telefone. '
+          'A ação não pode ser desfeita.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Apagar histórico'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await _memory.clear();
+    if (mounted) setState(() => _messages = []);
   }
 
   void _showSettings() {
@@ -253,13 +540,75 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                   _installModel();
                 },
               ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Apagar memória local'),
+                subtitle: const Text('Remove o histórico guardado neste telefone'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _clearMemory();
+                },
+              ),
               const Text(
-                'A pesquisa na Internet só é usada quando pedes pesquisa '
-                'ou informação atualizada.',
+                'O reconhecimento de voz pode usar serviços do Android e consumir dados. '
+                'A síntese de voz usa o motor instalado no dispositivo.',
                 style: TextStyle(fontSize: 12, color: Color(0xFF8292A8)),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _messageBubble(ConversationMessage message) {
+    final isUser = message.role == 'user';
+    return Align(
+      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 340),
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: isUser ? const Color(0xFF1B3450) : const Color(0xFF111B2A),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0x334F7799)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SelectableText(
+              message.content,
+              style: const TextStyle(height: 1.45, fontSize: 14),
+            ),
+            if (message.sources.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              const Text(
+                'Fontes',
+                style: TextStyle(
+                  color: Color(0xFF8BE9FF),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              for (final source in message.sources)
+                TextButton(
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    alignment: Alignment.centerLeft,
+                  ),
+                  onPressed: () => launchUrl(
+                    source,
+                    mode: LaunchMode.externalApplication,
+                  ),
+                  child: Text(
+                    source.host,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+          ],
         ),
       ),
     );
@@ -303,6 +652,15 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                       ),
                       const Spacer(),
                       IconButton(
+                        tooltip: 'Ouvir última resposta',
+                        onPressed: _messages.any((m) => m.role == 'assistant')
+                            ? _toggleSpeechOutput
+                            : null,
+                        icon: Icon(
+                          _ttsSpeaking ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                        ),
+                      ),
+                      IconButton(
                         tooltip: 'Definições',
                         onPressed: _showSettings,
                         icon: const Icon(Icons.tune_rounded),
@@ -342,23 +700,13 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                   'A tua assistente, num só lugar.',
                   style: TextStyle(color: Color(0xFF8292A8), fontSize: 13),
                 ),
-                if (_reply.isNotEmpty)
+                if (_messages.isNotEmpty)
                   Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(22, 18, 22, 12),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF111B2A),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: const Color(0x334F7799)),
-                        ),
-                        child: SelectableText(
-                          _reply,
-                          style: const TextStyle(height: 1.45, fontSize: 14),
-                        ),
-                      ),
+                    child: ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
+                      itemCount: _messages.length,
+                      itemBuilder: (context, index) =>
+                          _messageBubble(_messages[index]),
                     ),
                   )
                 else
@@ -368,9 +716,13 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                   child: Row(
                     children: [
                       IconButton.filledTonal(
-                        tooltip: 'Voz (em preparação)',
-                        onPressed: null,
-                        icon: const Icon(Icons.mic_none_rounded),
+                        tooltip: _speech.isListening ? 'Parar de ouvir' : 'Falar',
+                        onPressed: _busy ? null : _toggleListening,
+                        icon: Icon(
+                          _speech.isListening
+                              ? Icons.mic_rounded
+                              : Icons.mic_none_rounded,
+                        ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -379,7 +731,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                           textInputAction: TextInputAction.send,
                           onSubmitted: (_) => _sendText(),
                           decoration: InputDecoration(
-                            hintText: 'Escreve uma mensagem…',
+                            hintText: 'Escreve ou fala uma mensagem…',
                             filled: true,
                             fillColor: const Color(0xFF111B2A),
                             contentPadding: const EdgeInsets.symmetric(
