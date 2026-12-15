@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'core/ai/local_llama_service.dart';
-import 'core/ai/local_model_info.dart';
 import 'core/ai/local_model_installer.dart';
 import 'core/assistant/assistant_engine.dart';
 import 'core/assistant/assistant_request.dart';
