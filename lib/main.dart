@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -76,6 +78,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
   bool _busy = false;
   bool _speechReady = false;
   bool _ttsSpeaking = false;
+  StreamSubscription<List<ConnectivityResult>>? _voiceNetworkSubscription;
   double? _downloadProgress;
 
   @override
@@ -167,6 +170,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     _webService.dispose();
     _localService.unload();
     if (widget.initializeDeviceServices) {
+      _voiceNetworkSubscription?.cancel();
       if (_speechReady) _speech.stop();
       if (_ttsSpeaking) _tts.stop();
       _memory.close();
@@ -397,11 +401,25 @@ class _AssistantHomePageState extends State<AssistantHomePage>
   Future<void> _toggleListening() async {
     if (_speech.isListening) {
       await _speech.stop();
+      await _voiceNetworkSubscription?.cancel();
       if (mounted) setState(() => _state = AssistantState.idle);
       return;
     }
 
     try {
+      if (!await _isOnWifi()) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Voz bloqueada sem Wi-Fi para evitar consumo de dados móveis. '
+                'Podes escrever a mensagem normalmente.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
       if (!_speechReady) {
         _speechReady = await _speech.initialize(
           onStatus: (status) {
@@ -431,6 +449,25 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         }
         return;
       }
+      _voiceNetworkSubscription?.cancel();
+      _voiceNetworkSubscription = Connectivity().onConnectivityChanged.listen(
+        (connections) {
+          if (!connections.contains(ConnectivityResult.wifi) &&
+              _speech.isListening) {
+            _speech.stop();
+            if (mounted) {
+              setState(() => _state = AssistantState.idle);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Wi-Fi perdido. O reconhecimento de voz foi interrompido.',
+                  ),
+                ),
+              );
+            }
+          }
+        },
+      );
       await _speech.listen(
         onResult: (result) {
           if (!mounted) return;
