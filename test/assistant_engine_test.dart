@@ -46,6 +46,7 @@ void main() {
 
     expect(reply.text, 'web answer');
     expect(web.receivedPrompt, 'Quais são as notícias de hoje?');
+    expect(web.receivedHistory, isEmpty);
     expect(local.receivedPrompt, isNull);
   });
 
@@ -75,6 +76,7 @@ void main() {
     expect(reply.sources, [source]);
     expect(local.receivedPrompt, contains('Resultado 1'));
     expect(web.receivedPrompt, 'Quais são as notícias de hoje?');
+    expect(web.receivedHistory, isEmpty);
   });
 
   test('passes recent conversation context to the local provider', () async {
