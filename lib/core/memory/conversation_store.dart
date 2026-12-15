@@ -72,6 +72,14 @@ class ConversationStore {
   Future<void> save(ConversationMessage message) async {
     final db = await _open();
     await db.insert('messages', message.toMap());
+    await db.execute('''
+      DELETE FROM messages
+      WHERE id NOT IN (
+        SELECT id FROM messages
+        ORDER BY created_at DESC, id DESC
+        LIMIT 2000
+      )
+    ''');
   }
 
   Future<List<ConversationMessage>> recent({int limit = 40}) async {
