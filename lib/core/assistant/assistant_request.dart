@@ -22,6 +22,8 @@ class AssistantPlan {
 /// Selects the smallest data path: only the user's current question is sent
 /// to web search, never the full conversation or local memory.
 class AssistantRequestRouter {
+  const AssistantRequestRouter();
+
   static const _freshnessTerms = <String>[
     'hoje',
     'agora',
