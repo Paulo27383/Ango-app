@@ -17,12 +17,12 @@
 ## Limitações e trabalho pendente
 - A deteção de conectividade identifica transporte Wi-Fi/móvel, mas não garante que a Internet esteja realmente acessível ou que o pacote de dados tenha saldo.
 - O reconhecimento de voz usa o serviço de reconhecimento disponibilizado pelo Android e pode depender de Internet, idioma instalado e definições do telefone. Não é garantidamente offline.
-- A síntese de voz depende de um motor/voz português instalado no Android; o motor pode ou não usar rede conforme a configuração do aparelho.
+- A síntese de voz não exige ligação na app; depende de uma voz portuguesa instalada e pode ser offline ou online conforme o motor Android. O reconhecimento de voz também pode funcionar offline se houver pacote de idioma, mas o serviço Android pode enviar áudio para reconhecimento remoto e consumir dados.
 - O agente ainda não abre arbitrariamente aplicações instaladas, não executa tarefas em segundo plano e não controla o telefone por acessibilidade. Só propõe as ações explicitamente suportadas no código.
 - A pesquisa Web depende da página HTML pública do DuckDuckGo; bloqueios, CAPTCHA ou alterações de HTML podem interrompê-la.
 - A memória SQLite guarda o histórico em texto no armazenamento privado da aplicação; ainda não existe encriptação própria nem pesquisa semântica.
 - Ainda falta validar a compatibilidade do plugin llama.cpp, o modelo e o desempenho no telefone real.
-- Ainda não foram executados flutter pub get, flutter analyze, flutter test ou build Android nesta branch.
+- Ainda não foram executados flutter pub get, flutter analyze, flutter test ou build Android nesta branch. Foi criado um workflow manual separado de validação (`flutter-validation.yml`) que executa apenas pub get/analyze/test e nunca gera APK.
 
 ## Modelo local
 - SmolLM2 360M Instruct Q2_K, aproximadamente 219 MB.
