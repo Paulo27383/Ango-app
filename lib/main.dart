@@ -472,8 +472,6 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       if (!_speechReady) {
         _speechReady = await _speech.initialize(
           onStatus: (status) {
-            if (status != 'listening') {
-            }
             if (!mounted) return;
             setState(() {
               _state = status == 'listening'
