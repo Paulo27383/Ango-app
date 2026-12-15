@@ -40,6 +40,26 @@ jobs:
             done
           fi
 
+      - name: Install PODOLSKY launcher icon
+        run: |
+          set -euo pipefail
+          RES="android/app/src/main/res"
+          mkdir -p "$RES/drawable" "$RES/values" "$RES/mipmap-anydpi-v26"
+          cp assets/android/res/drawable/ic_podolsky_foreground.xml "$RES/drawable/"
+          cp assets/android/res/values/podolsky_colors.xml "$RES/values/"
+          cp assets/android/res/mipmap-anydpi-v26/ic_launcher.xml "$RES/mipmap-anydpi-v26/"
+          cp assets/android/res/mipmap-anydpi-v26/ic_launcher_round.xml "$RES/mipmap-anydpi-v26/"
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          content = content.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@mipmap/ic_launcher"')
+          if 'android:roundIcon=' in content:
+              import re
+              content = re.sub(r'android:roundIcon="[^"]+"', 'android:roundIcon="@mipmap/ic_launcher_round"', content)
+          manifest.write_text(content)
+          PY
+
       - name: Configure Android for local inference
         run: |
           python3 - <<'PY'
