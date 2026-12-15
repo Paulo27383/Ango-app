@@ -14,7 +14,10 @@ class DuckDuckGoSearchService implements AssistantProviderService {
   final http.Client _client;
 
   @override
-  Future<AssistantReply> answer(String prompt) async {
+  Future<AssistantReply> answer(
+    String prompt, {
+    List<AssistantContextMessage> history = const <AssistantContextMessage>[],
+  }) async {
     final connections = await Connectivity().checkConnectivity();
     if (!connections.contains(ConnectivityResult.wifi)) {
       throw StateError(
