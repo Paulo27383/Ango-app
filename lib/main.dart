@@ -12,6 +12,7 @@ import 'core/ai/local_model_installer.dart';
 import 'core/assistant/assistant_engine.dart';
 import 'core/assistant/assistant_request.dart';
 import 'core/memory/conversation_store.dart';
+import 'core/network/network_access.dart';
 import 'core/web/duckduckgo_search_service.dart';
 
 void main() {
@@ -192,10 +193,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     }
   }
 
-  Future<bool> _isOnWifi() async {
-    final connections = await Connectivity().checkConnectivity();
-    return connections.contains(ConnectivityResult.wifi);
-  }
+  Future<bool> _hasInternet() => NetworkAccess.isAvailable();
 
   Future<void> _installModel() async {
     final confirmed = await showDialog<bool>(
@@ -204,9 +202,9 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         title: const Text('Instalar cérebro local'),
         content: const Text(
           'O SmolLM2 360M Q2_K ocupa aproximadamente 219 MB. '
-          'A aplicação só inicia o download se detetar Wi-Fi. '
-          'Se a ligação mudar para dados móveis durante a transferência, '
-          'o download será interrompido.',
+          'Podes instalar por Wi-Fi ou por dados móveis. '
+          'Se estiveres a usar dados móveis, a aplicação pedirá uma confirmação '
+          'adicional antes de transferir o ficheiro.',
         ),
         actions: [
           TextButton(
@@ -215,28 +213,56 @@ class _AssistantHomePageState extends State<AssistantHomePage>
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Verificar Wi-Fi e instalar'),
+            child: const Text('Continuar'),
           ),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
 
+    var allowMobileData = false;
     try {
-      if (!await _isOnWifi()) {
+      final transports = await NetworkAccess.current();
+      if (!NetworkAccess.hasInternetTransport(transports)) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Wi-Fi não detetado. Nenhum dado móvel será usado.'),
+            content: Text('Sem ligação. Liga o Wi-Fi ou os dados móveis e tenta novamente.'),
           ),
         );
         return;
+      }
+      if (NetworkAccess.hasMobileData(transports) &&
+          !NetworkAccess.hasWifi(transports)) {
+        final mobileConfirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Usar dados móveis?'),
+            content: const Text(
+              'O modelo tem cerca de 219 MB. A transferência pode consumir '
+              'aproximadamente 219 MB do teu pacote de Internet móvel. '
+              'Confirma apenas se aceitas esse consumo.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Aceitar 219 MB'),
+              ),
+            ],
+          ),
+        );
+        if (mobileConfirmed != true) return;
+        allowMobileData = true;
       }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Não foi possível confirmar o Wi-Fi. Download bloqueado.'),
+          content: Text('Não foi possível verificar a ligação. Download bloqueado.'),
         ),
       );
       return;
@@ -253,6 +279,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         onProgress: (progress) {
           if (mounted) setState(() => _downloadProgress = progress);
         },
+        allowMobileData: allowMobileData,
       );
       await _localService.load(file.path);
       if (!mounted) return;
@@ -333,14 +360,14 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         if (confirmed) {
           final needsInternet = proposal.type == AndroidActionType.maps ||
               proposal.type == AndroidActionType.website;
-          final wifiAvailable = !needsInternet || await _isOnWifi();
-          final opened = wifiAvailable
+          final internetAvailable = !needsInternet || await _hasInternet();
+          final opened = internetAvailable
               ? await _agent.execute(proposal)
               : false;
           await _saveMessage(
             ConversationMessage(
               role: 'assistant',
-              content: !wifiAvailable
+              content: !internetAvailable
                   ? 'Ação bloqueada: esta ação precisa de Internet e não foi detetado Wi-Fi. '
                       'Nenhum dado móvel foi utilizado.'
                   : opened
@@ -413,10 +440,9 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         );
       }
     } catch (error) {
-      final messageText = error.toString().contains('Wi-Fi')
-          ? 'Pesquisa na Internet bloqueada: não foi detetado Wi-Fi. '
-              'Nenhum dado móvel foi utilizado. Liga-te a uma rede Wi-Fi '
-              'ou instala o modelo local para continuar offline.'
+      final messageText = error.toString().contains('ligação à Internet')
+          ? 'Não existe ligação à Internet. Liga o Wi-Fi ou os dados móveis, '
+              'ou usa o modelo local para continuar offline.'
           : _modelReady
               ? 'Não consegui concluir a resposta. Verifica a ligação e tenta novamente.'
               : 'O modelo local ainda não está instalado. Para usar a pesquisa '
@@ -447,13 +473,12 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     }
 
     try {
-      if (!await _isOnWifi()) {
+      if (!await _hasInternet()) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
-                'Voz bloqueada sem Wi-Fi para evitar consumo de dados móveis. '
-                'Podes escrever a mensagem normalmente.',
+                'Sem ligação à Internet. Liga o Wi-Fi ou os dados móveis.',
               ),
             ),
           );
@@ -495,7 +520,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       _voiceNetworkSubscription?.cancel();
       _voiceNetworkSubscription = Connectivity().onConnectivityChanged.listen(
         (connections) {
-          if (!connections.contains(ConnectivityResult.wifi) &&
+          if (!NetworkAccess.hasInternetTransport(connections) &&
               _speech.isListening) {
             unawaited(_speech.stop());
             if (mounted) {
@@ -503,7 +528,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text(
-                    'Wi-Fi perdido. O reconhecimento de voz foi interrompido.',
+                    'Ligação à Internet perdida. O reconhecimento de voz foi interrompido.',
                   ),
                 ),
               );
@@ -549,13 +574,11 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     }
     final text = _latestAssistantText;
     if (text.isEmpty) return;
-    if (!await _isOnWifi()) {
+    if (!await _hasInternet()) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              'Leitura de voz bloqueada sem Wi-Fi para evitar consumo de dados.',
-            ),
+            content: Text('Sem ligação à Internet. Liga o Wi-Fi ou os dados móveis.'),
           ),
         );
       }
@@ -565,13 +588,13 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       _voiceNetworkSubscription?.cancel();
       _voiceNetworkSubscription = Connectivity().onConnectivityChanged.listen(
         (connections) {
-          if (!connections.contains(ConnectivityResult.wifi) && _ttsSpeaking) {
+          if (!NetworkAccess.hasInternetTransport(connections) && _ttsSpeaking) {
             unawaited(_tts.stop());
             if (mounted) {
               setState(() => _ttsSpeaking = false);
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Wi-Fi perdido. A leitura de voz foi interrompida.'),
+                  content: Text('Ligação à Internet perdida. A leitura de voz foi interrompida.'),
                 ),
               );
             }
