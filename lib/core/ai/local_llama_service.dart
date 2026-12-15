@@ -1,14 +1,12 @@
 import 'package:llama_flutter_android/llama_flutter_android.dart';
 
 import '../assistant/assistant_engine.dart';
-import 'local_model_info.dart';
 
 /// Android-only on-device inference for the selected GGUF model.
 class LocalLlamaService implements AssistantProviderService {
-  LocalLlamaService({LlamaController? controller})
-      : _controller = controller ?? LlamaController();
+  LocalLlamaService() : _controller = LlamaController();
 
-  final LlamaController _controller;
+  LlamaController _controller;
   bool _isLoaded = false;
 
   Future<void> load(String modelPath) async {
@@ -58,6 +56,7 @@ class LocalLlamaService implements AssistantProviderService {
   Future<void> unload() async {
     if (!_isLoaded) return;
     await _controller.dispose();
+    _controller = LlamaController();
     _isLoaded = false;
   }
 
