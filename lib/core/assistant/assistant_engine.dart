@@ -30,17 +30,8 @@ class AssistantEngine {
   Future<AssistantReply> respond(AssistantRequest request) async {
     final plan = router.plan(request);
     if (plan.provider == AssistantProvider.local) {
-      try {
-        return await localService.answer(plan.query);
-      } catch (_) {
-        // If the offline model is not installed or cannot load, try the web.
-        final onlineReply = await webService.answer(plan.query);
-        return AssistantReply(
-          text: onlineReply.text,
-          sources: onlineReply.sources,
-          usedFallback: true,
-        );
-      }
+      // Never send ordinary messages online as a silent fallback.
+      return localService.answer(plan.query);
     }
 
     try {
