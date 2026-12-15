@@ -311,6 +311,13 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       _state = AssistantState.thinking;
     });
 
+    final contextHistory = _messages
+        .where((item) => item.role == 'user' || item.role == 'assistant')
+        .toList(growable: false);
+    final recentContext = contextHistory.length > 8
+        ? contextHistory.skip(contextHistory.length - 8)
+        : contextHistory;
+
     await _saveMessage(
       ConversationMessage(
         role: 'user',
@@ -371,7 +378,18 @@ class _AssistantHomePageState extends State<AssistantHomePage>
 
     try {
       final reply = await _engine.respond(
-        AssistantRequest(text: message, allowWebSearch: true),
+        AssistantRequest(
+          text: message,
+          allowWebSearch: true,
+          history: recentContext
+              .map(
+                (item) => AssistantContextMessage(
+                  role: item.role,
+                  content: item.content,
+                ),
+              )
+              .toList(growable: false),
+        ),
       );
       final assistantMessage = ConversationMessage(
         role: 'assistant',
