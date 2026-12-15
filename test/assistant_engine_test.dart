@@ -10,7 +10,10 @@ class _FakeService implements AssistantProviderService {
   String? receivedPrompt;
 
   @override
-  Future<AssistantReply> answer(String prompt) async {
+  Future<AssistantReply> answer(
+    String prompt, {
+    List<AssistantContextMessage> history = const <AssistantContextMessage>[],
+  }) async {
     receivedPrompt = prompt;
     if (shouldFail) throw StateError('service unavailable');
     return reply;
