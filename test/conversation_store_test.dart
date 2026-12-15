@@ -6,7 +6,7 @@ void main() {
     final original = ConversationMessage(
       role: 'assistant',
       content: 'Resposta com fontes',
-      createdAt: DateTime.utc(2026, 12, 15, 12),
+      createdAt: DateTime(2026, 12, 15, 12),
       sources: [Uri.https('example.com', '/artigo')],
     );
 
