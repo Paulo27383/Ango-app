@@ -1,29 +1,34 @@
-# PODOLSKY AI — implementação
+# PODOLSKY AI — estado de implementação
 
-## Preparado no repositório
-- Projeto Flutter/Dart e identidade visual escura.
-- Animação de ondas concêntricas com estados visuais.
-- Pipeline Android Release manual no GitHub Actions (não executar antes da conclusão).
-- Roteador inicial que escolhe processamento local ou pesquisa Web para perguntas que exigem atualidade.
-- Regra de minimização: a pesquisa recebe apenas a pergunta atual, não o histórico completo nem a memória.
-- Serviço de inferência Android com llama.cpp, geração em fluxo e configuração conservadora de CPU.
-- Instalador sob pedido para modelo GGUF, com ficheiro temporário, validação do cabeçalho GGUF e verificação de tamanho mínimo.
-- Modelo selecionado: SmolLM2 360M Instruct Q2_K, cerca de 219 MB. É a menor quantização escolhida, com perda de qualidade face a Q4.
+## Implementado na branch feature/local-model-engine
+- Interface Flutter escura e minimalista, com ondas animadas e campo de conversa.
+- Envio de texto ligado ao motor de conversação; as respostas são apresentadas no ecrã.
+- Motor local Android com llama.cpp, geração em fluxo e configuração conservadora: CPU, 2 threads e contexto de 1024 tokens.
+- Instalador manual do SmolLM2 360M Instruct Q2_K (~219 MB), com ficheiro temporário, validação GGUF e verificação SHA-256 antes de aceitar o modelo.
+- Confirmação explícita antes do download, com aviso de tamanho e recomendação de usar Wi-Fi.
+- Pesquisa Web pública via DuckDuckGo HTML para perguntas que pedem informação atual ou pesquisa online.
+- A pesquisa recebe apenas a pergunta atual. Mensagens normais não são enviadas para a Internet automaticamente.
+- Definições discretas para estado e instalação do modelo.
+- Pipeline Android Release manual, reservado para a compilação final.
 
-## Ainda não funcional / por implementar
-- Ligar o instalador e o serviço local à interface e ao motor principal.
-- Verificação criptográfica SHA-256 do modelo antes de o marcar como instalado.
-- Controlar o consumo de dados: pedir confirmação explícita e avisar sobre o tamanho antes de qualquer download; nunca iniciar download automaticamente.
-- Pesquisa Web real, com fontes e tratamento de falhas.
-- Reconhecimento e síntese de voz.
-- Memória local SQLite.
-- Agente Android Kotlin com permissões explícitas e confirmação para ações sensíveis.
-- Compatibilidade real no aparelho alvo e testes de integração em Android.
+## Ainda por implementar ou validar
+- Reconhecimento de voz e síntese de voz.
+- Memória local persistente (SQLite) e gestão de contexto de conversa.
+- Agente Android nativo, com permissões explícitas e confirmação antes de ações sensíveis.
+- Mostrar links das fontes da pesquisa como elementos clicáveis no chat.
+- Deteção técnica de Wi-Fi; neste momento o utilizador confirma manualmente que está em Wi-Fi antes de iniciar o download.
+- Tratamento robusto de bloqueios, CAPTCHA ou alterações no HTML do motor público de pesquisa.
+- Verificação de compatibilidade real do plugin llama.cpp e do modelo no telefone de destino.
+- Executar flutter pub get, flutter analyze e flutter test num ambiente Flutter; ainda não executados nesta branch.
 
-## Restrições para o aparelho
-- Inferência configurada inicialmente em CPU, 2 threads e contexto de 1024 tokens para reduzir pressão de memória.
-- O plugin requer Android API 26+ e NDK r27+.
-- O modelo Q2_K tem menor tamanho, mas também menor qualidade. A velocidade e a estabilidade dependem do processador e da RAM livre.
+## Modelo local
+- SmolLM2 360M Instruct Q2_K, aproximadamente 219 MB.
+- Q2_K reduz o tamanho, mas perde qualidade de resposta face a quantizações maiores.
+- SHA-256 fixado a partir dos metadados do ficheiro no Hugging Face.
+- Nenhum download foi iniciado no telefone.
 
-## Regra de release
-Não iniciar GitHub Actions nem gerar APK até que os módulos acima estejam implementados e os testes/análise estejam aprovados.
+## Regra de dados e release
+- Nunca descarregar o modelo automaticamente.
+- Nunca enviar perguntas comuns à Internet em segundo plano.
+- Não executar GitHub Actions nem gerar APK até concluir os módulos e obter análise/testes aprovados.
+- A compilação final será uma única Release APK; não gerar Debug nem builds intermédios para instalação.
