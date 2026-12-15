@@ -13,6 +13,8 @@ class AssistantReply {
 }
 
 abstract interface class AssistantProviderService {
+  bool get isReady;
+
   Future<AssistantReply> answer(
     String prompt, {
     List<AssistantContextMessage> history = const <AssistantContextMessage>[],
@@ -38,7 +40,29 @@ class AssistantEngine {
     }
 
     try {
-      return await webService.answer(plan.query);
+      final webReply = await webService.answer(plan.query);
+      if (!localService.isReady) return webReply;
+
+      // Search stays small and private: only the current query goes online.
+      // The local model may synthesize the returned snippets without sending
+      // conversation history or search results to another remote service.
+      try {
+        final synthesis = await localService.answer(
+          'Responde em português usando apenas os resultados de pesquisa abaixo. '
+          'Não inventes factos nem acrescentes informação externa. '
+          'Se os resultados não forem suficientes, diz isso claramente. '
+          'Mantém as fontes associadas à resposta.\n\n'
+          '${webReply.text}',
+          history: request.history,
+        );
+        return AssistantReply(
+          text: synthesis.text,
+          sources: webReply.sources,
+        );
+      } catch (_) {
+        // Raw search results remain useful if local synthesis fails.
+        return webReply;
+      }
     } catch (webError) {
       try {
         final fallback = await localService.answer(
