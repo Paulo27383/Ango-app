@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
@@ -20,13 +22,14 @@ class DuckDuckGoSearchService implements AssistantProviderService {
       );
     }
     final uri = Uri.https('html.duckduckgo.com', '/html/', {'q': prompt});
-    final response = await _client.get(
-      uri,
-      headers: const {
+    final request = http.Request('GET', uri)
+      ..headers.addAll(const {
         'User-Agent': 'Mozilla/5.0 (compatible; PODOLSKY-AI/1.0)',
         'Accept': 'text/html',
-      },
-    ).timeout(const Duration(seconds: 18));
+      });
+    final response = await _client.send(request).timeout(
+      const Duration(seconds: 18),
+    );
 
     if (response.statusCode != 200) {
       throw http.ClientException(
@@ -35,7 +38,17 @@ class DuckDuckGoSearchService implements AssistantProviderService {
       );
     }
 
-    final document = html_parser.parse(response.body);
+    final html = StringBuffer();
+    await for (final chunk in response.stream.transform(utf8.decoder)) {
+      final currentConnections = await Connectivity().checkConnectivity();
+      if (!currentConnections.contains(ConnectivityResult.wifi)) {
+        throw StateError(
+          'Wi-Fi perdido durante a pesquisa. Pedido interrompido para proteger os dados móveis.',
+        );
+      }
+      html.write(chunk);
+    }
+    final document = html_parser.parse(html.toString());
     final links = document.querySelectorAll('.result__a');
     final snippets = document.querySelectorAll('.result__snippet');
     final results = <String>[];
