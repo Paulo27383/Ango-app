@@ -7,6 +7,7 @@ class LocalModelInfo {
     required this.format,
     required this.downloadUrl,
     required this.minimumFileBytes,
+    required this.sha256,
   });
 
   final String id;
@@ -16,6 +17,7 @@ class LocalModelInfo {
   final String format;
   final Uri downloadUrl;
   final int minimumFileBytes;
+  final String sha256;
 
   /// Smallest selected SmolLM2 360M GGUF quantization.
   /// Q2_K saves storage and RAM, with a noticeable quality trade-off.
@@ -29,6 +31,8 @@ class LocalModelInfo {
       'https://huggingface.co/tensorblock/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q2_K.gguf',
     ),
     minimumFileBytes: 200 * 1024 * 1024,
+    // SHA-256 published in the Hugging Face Xet pointer metadata.
+    sha256: 'a0426e69276621295cd49cd69e879c35df02c52af6d3523ff4e8fad882874903',
   );
 }
 
