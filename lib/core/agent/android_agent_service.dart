@@ -23,7 +23,7 @@ class AndroidAgentService {
     final text = command.trim();
 
     final phone = RegExp(
-      r'^(?:liga|ligar|telefonar)(?:s+para)?s+([+0-9][0-9s()-]{5,})$',
+      r'^(?:liga|ligar|telefonar)(?:\s+para)?\s+([+0-9][0-9s()-]{5,})$',
       caseSensitive: false,
     ).firstMatch(text);
     if (phone != null) {
@@ -37,7 +37,7 @@ class AndroidAgentService {
     }
 
     final sms = RegExp(
-      r'^(?:sms|mensagem|enviar mensagem)(?:s+para)?s+([+0-9][0-9s()-]{5,})$',
+      r'^(?:sms|mensagem|enviar mensagem)(?:\s+para)?\s+([+0-9][0-9s()-]{5,})$',
       caseSensitive: false,
     ).firstMatch(text);
     if (sms != null) {
@@ -51,7 +51,7 @@ class AndroidAgentService {
     }
 
     final email = RegExp(
-      r'^(?:email|e-mail)(?:s+para)?s+([^s@]+@[^s@]+.[^s@]+)$',
+      r'^(?:email|e-mail)(?:\s+para)?\s+([^\s@]+@[^\s@]+.[^\s@]+)$',
       caseSensitive: false,
     ).firstMatch(text);
     if (email != null) {
@@ -65,7 +65,7 @@ class AndroidAgentService {
     }
 
     final map = RegExp(
-      r'^(?:mapa|maps|localizar|procurar no mapa)s+(.+)$',
+      r'^(?:mapa|maps|localizar|procurar no mapa)\s+(.+)$',
       caseSensitive: false,
     ).firstMatch(text);
     if (map != null) {
@@ -83,7 +83,7 @@ class AndroidAgentService {
     }
 
     final web = RegExp(
-      r'^(?:abrir site|visitar site)s+((?:https?://)?[a-z0-9.-]+.[a-z]{2,}(?:/[^ ]*)?)$',
+      r'^(?:abrir site|visitar site)\s+((?:https?://)?[a-z0-9.-]+\.[a-z]{2,}(?:/[^ ]*)?)$',
       caseSensitive: false,
     ).firstMatch(text);
     if (web != null) {
