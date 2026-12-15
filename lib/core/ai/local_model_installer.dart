@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -29,6 +30,9 @@ class LocalModelInstaller {
     required ModelDownloadProgress onProgress,
   }) async {
     final destination = await modelFile();
+    if (!await _hasWifi()) {
+      throw StateError('Wi-Fi não detetado. Download bloqueado para proteger os dados móveis.');
+    }
     if (await _isVerifiedModel(destination)) return destination;
 
     final partial = File('${destination.path}.part');
@@ -51,6 +55,9 @@ class LocalModelInstaller {
 
     try {
       await for (final chunk in response.stream) {
+        if (!await _hasWifi()) {
+          throw StateError('A ligação Wi-Fi foi perdida. Download interrompido.');
+        }
         sink.add(chunk);
         receivedBytes += chunk.length;
         if (totalBytes > 0) {
@@ -79,6 +86,11 @@ class LocalModelInstaller {
 
     if (await destination.exists()) await destination.delete();
     return partial.rename(destination.path);
+  }
+
+  Future<bool> _hasWifi() async {
+    final connections = await Connectivity().checkConnectivity();
+    return connections.contains(ConnectivityResult.wifi);
   }
 
   Future<bool> _isVerifiedModel(File file) async {
