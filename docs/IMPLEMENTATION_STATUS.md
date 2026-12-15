@@ -17,7 +17,7 @@
 - O reconhecimento de voz usa o serviço de reconhecimento disponibilizado pelo Android e pode depender de Internet, idioma instalado e definições do telefone. Não é garantidamente offline.
 - A síntese de voz depende de um motor/voz português instalado no Android; o comportamento offline depende desse motor.
 - O agente ainda não abre arbitrariamente aplicações instaladas, não executa tarefas em segundo plano e não controla o telefone por acessibilidade. Só propõe as ações explicitamente suportadas no código.
-- A pesquisa Web depende da página HTML pública do DuckDuckGo; bloqueios, CAPTCHA ou alterações de HTML podem interrompê-la.
+- A pesquisa Web só é executada em Wi-Fi; sem Wi-Fi é bloqueada para evitar dados móveis. Depende da página HTML pública do DuckDuckGo; bloqueios, CAPTCHA ou alterações de HTML podem interrompê-la.
 - A memória SQLite guarda o histórico em texto no armazenamento privado da aplicação; ainda não existe encriptação própria nem pesquisa semântica.
 - A deteção de Wi-Fi protege a transferência do modelo, mas não garante Internet funcional. A pesquisa Web pode consumir dados móveis quando o utilizador pede explicitamente uma pesquisa.
 - Ainda falta validar a compatibilidade do plugin llama.cpp, o modelo e o desempenho no telefone real.
