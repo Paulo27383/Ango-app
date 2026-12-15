@@ -60,6 +60,11 @@ jobs:
           manifest.write_text(content)
           PY
 
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'ndk;27.2.12479018'
+
       - name: Configure Android for local inference
         run: |
           python3 - <<'PY'
@@ -119,7 +124,6 @@ jobs:
               )
           manifest.write_text(content)
           PY
-          yes | sdkmanager --install "ndk;27.2.12479018"
 
       - name: Resolve dependencies
         run: flutter pub get
