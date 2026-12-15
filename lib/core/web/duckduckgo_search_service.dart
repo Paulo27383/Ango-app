@@ -41,16 +41,26 @@ class DuckDuckGoSearchService implements AssistantProviderService {
       );
     }
 
-    final html = StringBuffer();
-    await for (final chunk in response.stream.transform(utf8.decoder)) {
+    final htmlBytes = <int>[];
+    await for (final chunk in response.stream.timeout(
+      const Duration(seconds: 20),
+    )) {
       if (!await NetworkAccess.isAvailable()) {
         throw StateError(
           'A ligação à Internet foi perdida durante a pesquisa. Pedido interrompido.',
         );
       }
-      html.write(chunk);
+      htmlBytes.addAll(chunk);
+      if (htmlBytes.length > 1024 * 1024) {
+        throw StateError(
+          'A página de pesquisa excedeu o limite de 1 MB e foi interrompida '
+          'para controlar o consumo de dados.',
+        );
+      }
     }
-    final document = html_parser.parse(html.toString());
+    final document = html_parser.parse(
+      utf8.decode(htmlBytes, allowMalformed: true),
+    );
     final links = document.querySelectorAll('.result__a');
     final snippets = document.querySelectorAll('.result__snippet');
     final results = <String>[];
