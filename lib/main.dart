@@ -164,9 +164,11 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     _installer.dispose();
     _webService.dispose();
     _localService.unload();
-    _speech.stop();
-    _tts.stop();
-    _memory.close();
+    if (widget.initializeDeviceServices) {
+      if (_speechReady) _speech.stop();
+      if (_ttsSpeaking) _tts.stop();
+      _memory.close();
+    }
     super.dispose();
   }
 
