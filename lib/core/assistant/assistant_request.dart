@@ -1,10 +1,25 @@
 enum AssistantProvider { local, web }
 
+class AssistantContextMessage {
+  const AssistantContextMessage({
+    required this.role,
+    required this.content,
+  });
+
+  final String role;
+  final String content;
+}
+
 class AssistantRequest {
-  const AssistantRequest({required this.text, this.allowWebSearch = true});
+  const AssistantRequest({
+    required this.text,
+    this.allowWebSearch = true,
+    this.history = const <AssistantContextMessage>[],
+  });
 
   final String text;
   final bool allowWebSearch;
+  final List<AssistantContextMessage> history;
 }
 
 class AssistantPlan {
