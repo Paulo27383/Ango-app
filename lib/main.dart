@@ -377,12 +377,16 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         _busy = false;
       });
     } catch (error) {
-      final messageText = _modelReady
-          ? 'Não consegui concluir a resposta. Verifica a ligação e tenta novamente.'
-          : 'O modelo local ainda não está instalado. Para usar a pesquisa '
-              'na Internet, começa a mensagem com “pesquisa na internet”. '
-              'Mensagens comuns não são enviadas online automaticamente.\n\n'
-              'Detalhe: $error';
+      final messageText = error.toString().contains('Wi-Fi')
+          ? 'Pesquisa na Internet bloqueada: não foi detetado Wi-Fi. '
+              'Nenhum dado móvel foi utilizado. Liga-te a uma rede Wi-Fi '
+              'ou instala o modelo local para continuar offline.'
+          : _modelReady
+              ? 'Não consegui concluir a resposta. Verifica a ligação e tenta novamente.'
+              : 'O modelo local ainda não está instalado. Para usar a pesquisa '
+                  'na Internet, começa a mensagem com “pesquisa na internet”. '
+                  'Mensagens comuns não são enviadas online automaticamente.\n\n'
+                  'Detalhe: $error';
       await _saveMessage(
         ConversationMessage(
           role: 'assistant',
