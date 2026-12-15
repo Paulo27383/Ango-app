@@ -1,34 +1,37 @@
 # PODOLSKY AI — estado de implementação
 
-## Implementado na branch feature/local-model-engine
-- Interface Flutter escura e minimalista, com ondas animadas e campo de conversa.
-- Envio de texto ligado ao motor de conversação; as respostas são apresentadas no ecrã.
-- Motor local Android com llama.cpp, geração em fluxo e configuração conservadora: CPU, 2 threads e contexto de 1024 tokens.
-- Instalador manual do SmolLM2 360M Instruct Q2_K (~219 MB), com ficheiro temporário, validação GGUF e verificação SHA-256 antes de aceitar o modelo.
-- Confirmação explícita antes do download, com aviso de tamanho e recomendação de usar Wi-Fi.
-- Pesquisa Web pública via DuckDuckGo HTML para perguntas que pedem informação atual ou pesquisa online.
-- A pesquisa recebe apenas a pergunta atual. Mensagens normais não são enviadas para a Internet automaticamente.
-- Definições discretas para estado e instalação do modelo.
-- Pipeline Android Release manual, reservado para a compilação final.
+## Integrado na branch feature/local-model-engine
+- Interface Flutter escura e minimalista com ondas animadas e conversa.
+- Motor de chat ligado ao provider local e ao provider de pesquisa Web.
+- SmolLM2 360M Instruct Q2_K (~219 MB), com instalação manual, validação GGUF e SHA-256.
+- Transferência do modelo bloqueada sem Wi-Fi detetado; a ligação é novamente verificada durante a transferência e o ficheiro parcial é descartado se o Wi-Fi cair.
+- Pesquisa pública via DuckDuckGo HTML; apenas a pergunta atual é enviada. Mensagens comuns não são enviadas online automaticamente.
+- URLs de fontes mostrados na conversa e abertos no navegador quando o utilizador toca.
+- Memória local SQLite: guarda mensagens, datas e fontes no armazenamento privado da aplicação; não tem sincronização cloud. Existe opção para apagar o histórico.
+- Entrada de voz através do reconhecedor de voz do Android; a transcrição preenche o campo para o utilizador rever e enviar.
+- Saída de voz através do motor TTS instalado no dispositivo.
+- Agente Android inicial com propostas limitadas para marcador telefónico, SMS, email, mapas e sites. Todas exigem confirmação; a app não faz chamadas nem envia mensagens automaticamente.
+- Definições discretas para instalação do modelo e gestão da memória.
 
-## Ainda por implementar ou validar
-- Reconhecimento de voz e síntese de voz.
-- Memória local persistente (SQLite) e gestão de contexto de conversa.
-- Agente Android nativo, com permissões explícitas e confirmação antes de ações sensíveis.
-- Mostrar links das fontes da pesquisa como elementos clicáveis no chat.
-- Deteção técnica de Wi-Fi; neste momento o utilizador confirma manualmente que está em Wi-Fi antes de iniciar o download.
-- Tratamento robusto de bloqueios, CAPTCHA ou alterações no HTML do motor público de pesquisa.
-- Verificação de compatibilidade real do plugin llama.cpp e do modelo no telefone de destino.
-- Executar flutter pub get, flutter analyze e flutter test num ambiente Flutter; ainda não executados nesta branch.
+## Limitações e trabalho pendente
+- O reconhecimento de voz usa o serviço de reconhecimento disponibilizado pelo Android e pode depender de Internet, idioma instalado e definições do telefone. Não é garantidamente offline.
+- A síntese de voz depende de um motor/voz português instalado no Android; o comportamento offline depende desse motor.
+- O agente ainda não abre arbitrariamente aplicações instaladas, não executa tarefas em segundo plano e não controla o telefone por acessibilidade. Só propõe as ações explicitamente suportadas no código.
+- A pesquisa Web depende da página HTML pública do DuckDuckGo; bloqueios, CAPTCHA ou alterações de HTML podem interrompê-la.
+- A memória SQLite guarda o histórico em texto no armazenamento privado da aplicação; ainda não existe encriptação própria nem pesquisa semântica.
+- A deteção de Wi-Fi protege a transferência do modelo, mas não garante Internet funcional. A pesquisa Web pode consumir dados móveis quando o utilizador pede explicitamente uma pesquisa.
+- Ainda falta validar a compatibilidade do plugin llama.cpp, o modelo e o desempenho no telefone real.
+- Ainda não foram executados flutter pub get, flutter analyze, flutter test ou build Android nesta branch.
 
 ## Modelo local
 - SmolLM2 360M Instruct Q2_K, aproximadamente 219 MB.
-- Q2_K reduz o tamanho, mas perde qualidade de resposta face a quantizações maiores.
+- Q2_K reduz o tamanho, mas perde qualidade face a quantizações maiores.
 - SHA-256 fixado a partir dos metadados do ficheiro no Hugging Face.
 - Nenhum download foi iniciado no telefone.
 
-## Regra de dados e release
+## Regra de dados e Release
 - Nunca descarregar o modelo automaticamente.
-- Nunca enviar perguntas comuns à Internet em segundo plano.
-- Não executar GitHub Actions nem gerar APK até concluir os módulos e obter análise/testes aprovados.
-- A compilação final será uma única Release APK; não gerar Debug nem builds intermédios para instalação.
+- Nunca enviar mensagens comuns para a Internet em segundo plano.
+- Voz pode usar serviços externos do sistema Android; a app avisa o utilizador nas definições.
+- Não executar GitHub Actions nem gerar APK até concluir a implementação e obter análise/testes aprovados.
+- A compilação final será uma única APK Release, sem APK Debug ou builds intermédios para instalar.
