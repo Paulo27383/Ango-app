@@ -1,0 +1,78 @@
+import 'package:html/parser.dart' as html_parser;
+import 'package:http/http.dart' as http;
+
+import '../assistant/assistant_engine.dart';
+
+/// Lightweight public web search. Sends only the current prompt to DuckDuckGo.
+class DuckDuckGoSearchService implements AssistantProviderService {
+  DuckDuckGoSearchService({http.Client? client})
+      : _client = client ?? http.Client();
+
+  final http.Client _client;
+
+  @override
+  Future<AssistantReply> answer(String prompt) async {
+    final uri = Uri.https('html.duckduckgo.com', '/html/', {'q': prompt});
+    final response = await _client.get(
+      uri,
+      headers: const {
+        'User-Agent': 'Mozilla/5.0 (compatible; PODOLSKY-AI/1.0)',
+        'Accept': 'text/html',
+      },
+    ).timeout(const Duration(seconds: 18));
+
+    if (response.statusCode != 200) {
+      throw http.ClientException(
+        'Pesquisa Web indisponível (HTTP ${response.statusCode}).',
+        uri,
+      );
+    }
+
+    final document = html_parser.parse(response.body);
+    final links = document.querySelectorAll('.result__a');
+    final snippets = document.querySelectorAll('.result__snippet');
+    final results = <String>[];
+    final sources = <Uri>[];
+
+    for (var i = 0; i < links.length && results.length < 5; i++) {
+      final anchor = links[i];
+      final title = anchor.text.trim();
+      final rawHref = anchor.attributes['href'];
+      if (title.isEmpty || rawHref == null) continue;
+
+      final resolved = _resolveResultUrl(rawHref);
+      if (resolved == null || !['http', 'https'].contains(resolved.scheme)) {
+        continue;
+      }
+
+      final snippet = i < snippets.length ? snippets[i].text.trim() : '';
+      results.add('${results.length + 1}. $title'
+          '${snippet.isEmpty ? '' : '\n$snippet'}');
+      sources.add(resolved);
+    }
+
+    if (results.isEmpty) {
+      throw StateError('A pesquisa não devolveu resultados utilizáveis.');
+    }
+
+    final answer = StringBuffer()
+      ..writeln('Encontrei estes resultados na Internet para: “$prompt”')
+      ..writeln()
+      ..write(results.join('\n\n'));
+
+    return AssistantReply(text: answer.toString(), sources: sources);
+  }
+
+  Uri? _resolveResultUrl(String value) {
+    final parsed = Uri.tryParse(value);
+    if (parsed == null) return null;
+    if (parsed.host.contains('duckduckgo.com')) {
+      final destination = parsed.queryParameters['uddg'];
+      return destination == null ? null : Uri.tryParse(destination);
+    }
+    if (parsed.hasScheme) return parsed;
+    return Uri.tryParse('https://$value');
+  }
+
+  void dispose() => _client.close();
+}
