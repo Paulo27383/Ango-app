@@ -15,6 +15,9 @@ class DuckDuckGoSearchService implements AssistantProviderService {
   final http.Client _client;
 
   @override
+  bool get isReady => true;
+
+  @override
   Future<AssistantReply> answer(
     String prompt, {
     List<AssistantContextMessage> history = const <AssistantContextMessage>[],
