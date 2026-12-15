@@ -57,6 +57,36 @@ void main() {
     expect(web.receivedPrompt, isNull);
   });
 
+  test('preserves Wi-Fi block when local model is unavailable', () async {
+    final local = _FakeService(
+      const AssistantReply(text: ''),
+      shouldFail: true,
+    );
+    final web = _FakeService(
+      const AssistantReply(text: ''),
+      shouldFail: true,
+    );
+
+    final engine = AssistantEngine(
+      router: const AssistantRequestRouter(),
+      localService: local,
+      webService: web,
+    );
+
+    await expectLater(
+      engine.respond(
+        const AssistantRequest(text: 'Pesquisa na internet sobre Angola'),
+      ),
+      throwsA(
+        isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          contains('Wi-Fi'),
+        ),
+      ),
+    );
+  });
+
   test('falls back to local service when web is unavailable', () async {
     final local = _FakeService(const AssistantReply(text: 'offline answer'));
     final web = _FakeService(
