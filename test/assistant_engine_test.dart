@@ -49,6 +49,34 @@ void main() {
     expect(local.receivedPrompt, isNull);
   });
 
+  test('summarizes web results locally and preserves their source links', () async {
+    final source = Uri.https('example.com', '/current');
+    final local = _FakeService(
+      const AssistantReply(text: 'Resumo fundamentado nos resultados.'),
+    )..isReady = true;
+    final web = _FakeService(
+      AssistantReply(
+        text: 'Resultado 1: informação atual.',
+        sources: [source],
+      ),
+    );
+
+    final engine = AssistantEngine(
+      router: const AssistantRequestRouter(),
+      localService: local,
+      webService: web,
+    );
+
+    final reply = await engine.respond(
+      const AssistantRequest(text: 'Quais são as notícias de hoje?'),
+    );
+
+    expect(reply.text, 'Resumo fundamentado nos resultados.');
+    expect(reply.sources, [source]);
+    expect(local.receivedPrompt, contains('Resultado 1'));
+    expect(web.receivedPrompt, 'Quais são as notícias de hoje?');
+  });
+
   test('passes recent conversation context to the local provider', () async {
     final local = _FakeService(const AssistantReply(text: 'local answer'));
     final web = _FakeService(const AssistantReply(text: 'web answer'));
