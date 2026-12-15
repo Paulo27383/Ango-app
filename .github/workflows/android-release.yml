@@ -76,7 +76,7 @@ jobs:
               permission_name = permission.split('"')[1]
               if permission_name not in content:
                   content = content.replace(
-                      "<application", permission + "\\n    <application", 1
+                      "<application", permission + "\n    <application", 1
                   )
 
           queries = """    <queries>
