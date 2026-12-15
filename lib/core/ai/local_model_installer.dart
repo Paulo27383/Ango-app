@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import 'local_model_info.dart';
+import '../network/network_access.dart';
 
 typedef ModelDownloadProgress = void Function(double progress);
 
@@ -28,10 +29,13 @@ class LocalModelInstaller {
 
   Future<File> install({
     required ModelDownloadProgress onProgress,
+    bool allowMobileData = false,
   }) async {
     final destination = await modelFile();
-    if (!await _hasWifi()) {
-      throw StateError('Wi-Fi não detetado. Download bloqueado para proteger os dados móveis.');
+    if (!await _hasAllowedNetwork(allowMobileData)) {
+      throw StateError(
+        'Sem ligação permitida. Liga o Wi-Fi ou confirma a utilização de dados móveis.',
+      );
     }
     if (await _isVerifiedModel(destination)) return destination;
 
@@ -55,8 +59,10 @@ class LocalModelInstaller {
 
     try {
       await for (final chunk in response.stream) {
-        if (!await _hasWifi()) {
-          throw StateError('A ligação Wi-Fi foi perdida. Download interrompido.');
+        if (!await _hasAllowedNetwork(allowMobileData)) {
+          throw StateError(
+            'A ligação foi perdida ou mudou para dados móveis sem autorização. Download interrompido.',
+          );
         }
         sink.add(chunk);
         receivedBytes += chunk.length;
@@ -88,9 +94,10 @@ class LocalModelInstaller {
     return partial.rename(destination.path);
   }
 
-  Future<bool> _hasWifi() async {
-    final connections = await Connectivity().checkConnectivity();
-    return connections.contains(ConnectivityResult.wifi);
+  Future<bool> _hasAllowedNetwork(bool allowMobileData) async {
+    final connections = await NetworkAccess.current();
+    if (NetworkAccess.hasWifi(connections)) return true;
+    return allowMobileData && NetworkAccess.hasMobileData(connections);
   }
 
   Future<bool> _isVerifiedModel(File file) async {
