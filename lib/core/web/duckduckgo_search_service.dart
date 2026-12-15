@@ -5,6 +5,7 @@ import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 
 import '../assistant/assistant_engine.dart';
+import '../assistant/assistant_request.dart';
 
 /// Lightweight public web search. Sends only the current prompt to DuckDuckGo.
 class DuckDuckGoSearchService implements AssistantProviderService {
