@@ -1,5 +1,8 @@
 import 'dart:async';
 
+// Flutter 3.50 marks the umbrella Material library as deprecated during its package migration.
+// Keep the stable Material widgets until the replacement package is available to this app.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
@@ -219,6 +222,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     var allowMobileData = false;
     try {
       final transports = await NetworkAccess.current();
+      if (!mounted) return;
       if (!NetworkAccess.hasInternetTransport(transports)) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -507,8 +511,8 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       }
       final internetAvailable = await _hasInternet();
       await _speech.listen(
-        localeId: portugueseLocale,
         listenOptions: stt.SpeechListenOptions(
+          localeId: portugueseLocale,
           onDevice: !internetAvailable,
         ),
         onResult: (result) {
