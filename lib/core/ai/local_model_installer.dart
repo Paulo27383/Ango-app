@@ -55,7 +55,7 @@ class LocalModelInstaller {
         sink.add(chunk);
         receivedBytes += chunk.length;
         if (totalBytes > 0) {
-          onProgress((receivedBytes / totalBytes).clamp(0.0, 1.0));
+          onProgress((receivedBytes / totalBytes).clamp(0.0, 1.0).toDouble());
         }
       }
       await sink.flush();
