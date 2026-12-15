@@ -37,6 +37,26 @@ void main() {
     expect(local.receivedPrompt, isNull);
   });
 
+  test('does not silently send a normal prompt online when local fails', () async {
+    final local = _FakeService(
+      const AssistantReply(text: ''),
+      shouldFail: true,
+    );
+    final web = _FakeService(const AssistantReply(text: 'online'));
+
+    final engine = AssistantEngine(
+      router: const AssistantRequestRouter(),
+      localService: local,
+      webService: web,
+    );
+
+    await expectLater(
+      engine.respond(const AssistantRequest(text: 'Explica programação.')),
+      throwsA(isA<StateError>()),
+    );
+    expect(web.receivedPrompt, isNull);
+  });
+
   test('falls back to local service when web is unavailable', () async {
     final local = _FakeService(const AssistantReply(text: 'offline answer'));
     final web = _FakeService(
