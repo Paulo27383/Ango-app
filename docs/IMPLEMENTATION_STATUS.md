@@ -7,7 +7,7 @@
 - Transferência do modelo bloqueada sem Wi-Fi detetado; a ligação é novamente verificada durante a transferência e o ficheiro parcial é descartado se o Wi-Fi cair.
 - Pesquisa pública via DuckDuckGo HTML; apenas a pergunta atual é enviada. Mensagens comuns não são enviadas online automaticamente.
 - URLs de fontes mostrados na conversa e abertos no navegador quando o utilizador toca.
-- Memória local SQLite: guarda mensagens, datas e fontes no armazenamento privado da aplicação; não tem sincronização cloud. Existe opção para apagar o histórico.
+- Memória local SQLite: guarda mensagens, datas e fontes no armazenamento privado da aplicação; o modelo local recebe até seis mensagens recentes como contexto, mas a pesquisa Web recebe apenas a pergunta atual. Não existe sincronização cloud. Existe opção para apagar o histórico.
 - Entrada de voz através do reconhecedor de voz do Android; a transcrição preenche o campo para o utilizador rever e enviar.
 - Saída de voz através do motor TTS instalado no dispositivo.
 - Agente Android inicial com propostas limitadas para marcador telefónico, SMS, email, mapas e sites. Todas exigem confirmação; a app não faz chamadas nem envia mensagens automaticamente.
