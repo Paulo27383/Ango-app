@@ -75,4 +75,7 @@ class LocalLlamaService implements AssistantProviderService {
   }
 
   bool get isLoaded => _isLoaded;
+
+  @override
+  bool get isReady => _isLoaded;
 }
