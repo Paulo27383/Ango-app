@@ -1,5 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'core/ai/local_llama_service.dart';
+import 'core/ai/local_model_info.dart';
+import 'core/ai/local_model_installer.dart';
+import 'core/assistant/assistant_engine.dart';
+import 'core/assistant/assistant_request.dart';
+import 'core/web/duckduckgo_search_service.dart';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const PodolskyApp());
@@ -40,8 +47,18 @@ class AssistantHomePage extends StatefulWidget {
 class _AssistantHomePageState extends State<AssistantHomePage>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  late final LocalModelInstaller _installer;
+  late final LocalLlamaService _localService;
+  late final DuckDuckGoSearchService _webService;
+  late final AssistantEngine _engine;
+
   AssistantState _state = AssistantState.idle;
   final TextEditingController _messageController = TextEditingController();
+  String _reply = '';
+  String _modelStatus = 'A verificar modelo local…';
+  bool _modelReady = false;
+  bool _busy = false;
+  double? _downloadProgress;
 
   @override
   void initState() {
@@ -50,12 +67,47 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       vsync: this,
       duration: const Duration(milliseconds: 2400),
     )..repeat();
+    _installer = LocalModelInstaller();
+    _localService = LocalLlamaService();
+    _webService = DuckDuckGoSearchService();
+    _engine = AssistantEngine(
+      router: AssistantRequestRouter(),
+      localService: _localService,
+      webService: _webService,
+    );
+    _checkLocalModel();
+  }
+
+  Future<void> _checkLocalModel() async {
+    try {
+      final installed = await _installer.isInstalled();
+      if (!installed) {
+        if (mounted) {
+          setState(() => _modelStatus = 'Modelo local não instalado');
+        }
+        return;
+      }
+      await _localService.load((await _installer.modelFile()).path);
+      if (mounted) {
+        setState(() {
+          _modelReady = true;
+          _modelStatus = 'Modelo local pronto';
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _modelStatus = 'Falha ao carregar o modelo: $error');
+      }
+    }
   }
 
   @override
   void dispose() {
     _controller.dispose();
     _messageController.dispose();
+    _installer.dispose();
+    _webService.dispose();
+    _localService.unload();
     super.dispose();
   }
 
@@ -72,25 +124,144 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     }
   }
 
-  void _cycleState() {
+  Future<void> _installModel() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Instalar cérebro local'),
+        content: const Text(
+          'O SmolLM2 360M Q2_K ocupa aproximadamente 219 MB. '
+          'O download só começa depois desta confirmação. '
+          'Para evitar gastar dados móveis, continua apenas quando '
+          'estiveres ligado a uma rede Wi-Fi.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Estou em Wi-Fi — instalar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
     setState(() {
-      final next = (_state.index + 1) % AssistantState.values.length;
-      _state = AssistantState.values[next];
+      _busy = true;
+      _downloadProgress = 0;
+      _modelStatus = 'A descarregar modelo…';
     });
+
+    try {
+      final file = await _installer.install(
+        onProgress: (progress) {
+          if (mounted) setState(() => _downloadProgress = progress);
+        },
+      );
+      await _localService.load(file.path);
+      if (!mounted) return;
+      setState(() {
+        _modelReady = true;
+        _modelStatus = 'Modelo local pronto';
+        _downloadProgress = null;
+        _busy = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Modelo instalado e carregado.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _modelStatus = 'Falha na instalação: $error';
+        _downloadProgress = null;
+        _busy = false;
+      });
+    }
   }
 
-  void _sendText() {
+  Future<void> _sendText() async {
     final message = _messageController.text.trim();
-    if (message.isEmpty) return;
+    if (message.isEmpty || _busy) return;
     FocusScope.of(context).unfocus();
+    _messageController.clear();
+
     setState(() {
+      _busy = true;
       _state = AssistantState.thinking;
-      _messageController.clear();
+      _reply = '';
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('O motor de conversa será ligado na próxima etapa.'),
-        behavior: SnackBarBehavior.floating,
+
+    try {
+      final reply = await _engine.respond(
+        AssistantRequest(text: message, allowWebSearch: true),
+      );
+      if (!mounted) return;
+      setState(() {
+        _reply = reply.text;
+        _state = AssistantState.speaking;
+        _busy = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _reply = _modelReady
+            ? 'Não consegui concluir a resposta. Verifica a ligação e tenta novamente.'
+            : 'O modelo local ainda não está instalado. Para usar a pesquisa '
+                'na Internet, começa a mensagem com “pesquisa na internet”. '
+                'O resto das mensagens não é enviado online automaticamente. '
+                '\n\nDetalhe: $error';
+        _state = AssistantState.idle;
+        _busy = false;
+      });
+    }
+  }
+
+  void _showSettings() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF101827),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 18, 22, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'PODOLSKY',
+                style: TextStyle(letterSpacing: 2, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 14),
+              Text(_modelStatus, style: const TextStyle(color: Color(0xFFB7C8DA))),
+              if (_downloadProgress != null) ...[
+                const SizedBox(height: 12),
+                LinearProgressIndicator(value: _downloadProgress),
+                const SizedBox(height: 4),
+                Text('${(_downloadProgress! * 100).toStringAsFixed(0)}%'),
+              ],
+              const SizedBox(height: 14),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.download_rounded),
+                title: Text(_modelReady ? 'Modelo instalado' : 'Instalar modelo local'),
+                subtitle: const Text('SmolLM2 360M Instruct · cerca de 219 MB'),
+                enabled: !_busy && !_modelReady,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _installModel();
+                },
+              ),
+              const Text(
+                'A pesquisa na Internet só é usada quando pedes pesquisa '
+                'ou informação atualizada.',
+                style: TextStyle(fontSize: 12, color: Color(0xFF8292A8)),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -120,7 +291,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
             Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 18, 24, 0),
+                  padding: const EdgeInsets.fromLTRB(24, 18, 16, 0),
                   child: Row(
                     children: [
                       const Text(
@@ -134,13 +305,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                       const Spacer(),
                       IconButton(
                         tooltip: 'Definições',
-                        onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Definições ainda em preparação.'),
-                            ),
-                          );
-                        },
+                        onPressed: _showSettings,
                         icon: const Icon(Icons.tune_rounded),
                       ),
                     ],
@@ -178,14 +343,34 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                   'A tua assistente, num só lugar.',
                   style: TextStyle(color: Color(0xFF8292A8), fontSize: 13),
                 ),
-                const Spacer(),
+                if (_reply.isNotEmpty)
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(22, 18, 22, 12),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF111B2A),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: const Color(0x334F7799)),
+                        ),
+                        child: SelectableText(
+                          _reply,
+                          style: const TextStyle(height: 1.45, fontSize: 14),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  const Spacer(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
                   child: Row(
                     children: [
                       IconButton.filledTonal(
-                        tooltip: 'Voz',
-                        onPressed: _cycleState,
+                        tooltip: 'Voz (em preparação)',
+                        onPressed: null,
                         icon: const Icon(Icons.mic_none_rounded),
                       ),
                       const SizedBox(width: 10),
@@ -212,7 +397,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                       const SizedBox(width: 8),
                       IconButton(
                         tooltip: 'Enviar',
-                        onPressed: _sendText,
+                        onPressed: _busy ? null : _sendText,
                         icon: const Icon(Icons.arrow_upward_rounded),
                       ),
                     ],
@@ -256,7 +441,6 @@ class WavePainter extends CustomPainter {
           const Color(0xFFB49AFF),
           ring / 6,
         )!.withValues(alpha: (0.34 - ring * 0.035) * intensity);
-
       canvas.drawCircle(center, radius, paint);
     }
 
@@ -278,12 +462,6 @@ class WavePainter extends CustomPainter {
   }
 
   double _sin(double value) {
-    // Smooth periodic motion without an additional dependency.
-    return _lookupSin(value);
-  }
-
-  double _lookupSin(double value) {
-    // Polynomial approximation is sufficient for this decorative animation.
     final x = value % (2 * 3.141592653589793);
     final y = x > 3.141592653589793 ? x - 2 * 3.141592653589793 : x;
     final y2 = y * y;
