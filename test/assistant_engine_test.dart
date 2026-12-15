@@ -87,7 +87,7 @@ void main() {
     expect(web.receivedPrompt, isNull);
   });
 
-  test('preserves Wi-Fi block when local model is unavailable', () async {
+  test('preserves no-Internet error when local model is unavailable', () async {
     final local = _FakeService(
       const AssistantReply(text: ''),
       shouldFail: true,
@@ -111,7 +111,7 @@ void main() {
         isA<StateError>().having(
           (error) => error.message,
           'message',
-          contains('Wi-Fi'),
+          contains('Internet'),
         ),
       ),
     );
