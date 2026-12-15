@@ -1,3 +1,4 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 
@@ -12,6 +13,12 @@ class DuckDuckGoSearchService implements AssistantProviderService {
 
   @override
   Future<AssistantReply> answer(String prompt) async {
+    final connections = await Connectivity().checkConnectivity();
+    if (!connections.contains(ConnectivityResult.wifi)) {
+      throw StateError(
+        'Pesquisa Web bloqueada sem Wi-Fi para proteger os dados móveis.',
+      );
+    }
     final uri = Uri.https('html.duckduckgo.com', '/html/', {'q': prompt});
     final response = await _client.get(
       uri,
