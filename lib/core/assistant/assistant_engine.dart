@@ -51,7 +51,7 @@ class AssistantEngine {
           usedFallback: true,
         );
       } catch (_) {
-        // Preserve the useful reason, such as the Wi-Fi safety block.
+        // Preserve the useful reason, such as a missing Internet connection.
         throw webError;
       }
     }
