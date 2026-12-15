@@ -97,14 +97,14 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       webService: _webService,
     );
     if (widget.initializeDeviceServices) {
-      _loadHistory();
-      _checkLocalModel();
+      unawaited(_loadHistory());
+      unawaited(_checkLocalModel());
     } else {
       _modelStatus = 'Serviços do dispositivo desativados no teste';
     }
     if (widget.initializeDeviceServices) {
       _tts.setCompletionHandler(() {
-        _voiceNetworkSubscription?.cancel();
+        unawaited(_voiceNetworkSubscription?.cancel());
         if (mounted) setState(() => _ttsSpeaking = false);
       });
       _tts.setErrorHandler((_) {
@@ -169,12 +169,12 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     _messageController.dispose();
     _installer.dispose();
     _webService.dispose();
-    _localService.unload();
+    unawaited(_localService.unload());
     if (widget.initializeDeviceServices) {
       _voiceNetworkSubscription?.cancel();
-      if (_speechReady) _speech.stop();
-      if (_ttsSpeaking) _tts.stop();
-      _memory.close();
+      if (_speechReady) unawaited(_speech.stop());
+      if (_ttsSpeaking) unawaited(_tts.stop());
+      unawaited(_memory.close());
     }
     super.dispose();
   }
@@ -464,7 +464,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         _speechReady = await _speech.initialize(
           onStatus: (status) {
             if (status != 'listening') {
-              _voiceNetworkSubscription?.cancel();
+              unawaited(_voiceNetworkSubscription?.cancel());
             }
             if (!mounted) return;
             setState(() {
@@ -497,7 +497,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         (connections) {
           if (!connections.contains(ConnectivityResult.wifi) &&
               _speech.isListening) {
-            _speech.stop();
+            unawaited(_speech.stop());
             if (mounted) {
               setState(() => _state = AssistantState.idle);
               ScaffoldMessenger.of(context).showSnackBar(
@@ -566,7 +566,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       _voiceNetworkSubscription = Connectivity().onConnectivityChanged.listen(
         (connections) {
           if (!connections.contains(ConnectivityResult.wifi) && _ttsSpeaking) {
-            _tts.stop();
+            unawaited(_tts.stop());
             if (mounted) {
               setState(() => _ttsSpeaking = false);
               ScaffoldMessenger.of(context).showSnackBar(
