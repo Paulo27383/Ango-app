@@ -99,12 +99,14 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     } else {
       _modelStatus = 'Serviços do dispositivo desativados no teste';
     }
-    _tts.setCompletionHandler(() {
-      if (mounted) setState(() => _ttsSpeaking = false);
-    });
-    _tts.setErrorHandler((_) {
-      if (mounted) setState(() => _ttsSpeaking = false);
-    });
+    if (widget.initializeDeviceServices) {
+      _tts.setCompletionHandler(() {
+        if (mounted) setState(() => _ttsSpeaking = false);
+      });
+      _tts.setErrorHandler((_) {
+        if (mounted) setState(() => _ttsSpeaking = false);
+      });
+    }
   }
 
   Future<void> _loadHistory() async {
