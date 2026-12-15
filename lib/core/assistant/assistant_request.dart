@@ -52,7 +52,7 @@ class AssistantRequestRouter {
       final originalQuery = request.text.trim();
       final searchQuery = originalQuery.replaceFirst(
         RegExp(
-          r'^\\s*(pesquisa na internet|procura na internet|pesquisa online|na web)\\s*[:,-]?\\s*(sobre|por|de)?\\s*',
+          r'^\s*(pesquisa na internet|procura na internet|pesquisa online|na web)\s*[:,-]?\s*(sobre|por|de)?\s*',
           caseSensitive: false,
         ),
         '',
