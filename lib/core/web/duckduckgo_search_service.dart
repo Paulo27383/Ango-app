@@ -47,7 +47,8 @@ class DuckDuckGoSearchService implements AssistantProviderService {
 
       final snippet = i < snippets.length ? snippets[i].text.trim() : '';
       results.add('${results.length + 1}. $title'
-          '${snippet.isEmpty ? '' : '\n$snippet'}');
+          '${snippet.isEmpty ? '' : '\n$snippet'}'
+          '\nFonte: $resolved');
       sources.add(resolved);
     }
 
