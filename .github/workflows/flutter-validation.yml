@@ -1,7 +1,10 @@
 name: PODOLSKY Flutter Validation
 
-# Manual validation only: this workflow never creates an APK.
+# Validate every change on the feature branch; this workflow never creates an APK.
 on:
+  push:
+    branches:
+      - feature/local-model-engine
   workflow_dispatch:
 
 permissions:
