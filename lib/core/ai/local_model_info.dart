@@ -5,6 +5,8 @@ class LocalModelInfo {
     required this.fileName,
     required this.approximateSizeMb,
     required this.format,
+    required this.downloadUrl,
+    required this.minimumFileBytes,
   });
 
   final String id;
@@ -12,13 +14,21 @@ class LocalModelInfo {
   final String fileName;
   final int approximateSizeMb;
   final String format;
+  final Uri downloadUrl;
+  final int minimumFileBytes;
 
-  static const selected = LocalModelInfo(
-    id: 'smollm2-360m-instruct-q4-k-m',
-    displayName: 'SmolLM2 360M Instruct',
-    fileName: 'smollm2-360m-instruct-q4_k_m.gguf',
-    approximateSizeMb: 271,
+  /// Smallest selected SmolLM2 360M GGUF quantization.
+  /// Q2_K saves storage and RAM, with a noticeable quality trade-off.
+  static final selected = LocalModelInfo(
+    id: 'smollm2-360m-instruct-q2-k',
+    displayName: 'SmolLM2 360M Instruct (Q2_K)',
+    fileName: 'SmolLM2-360M-Instruct-Q2_K.gguf',
+    approximateSizeMb: 219,
     format: 'GGUF',
+    downloadUrl: Uri.parse(
+      'https://huggingface.co/tensorblock/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q2_K.gguf',
+    ),
+    minimumFileBytes: 200 * 1024 * 1024,
   );
 }
 
