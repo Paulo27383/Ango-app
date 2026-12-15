@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../assistant/assistant_engine.dart';
 import '../assistant/assistant_request.dart';
+import '../network/network_access.dart';
 
 /// Lightweight public web search. Sends only the current prompt to DuckDuckGo.
 class DuckDuckGoSearchService implements AssistantProviderService {
@@ -19,10 +20,9 @@ class DuckDuckGoSearchService implements AssistantProviderService {
     String prompt, {
     List<AssistantContextMessage> history = const <AssistantContextMessage>[],
   }) async {
-    final connections = await Connectivity().checkConnectivity();
-    if (!connections.contains(ConnectivityResult.wifi)) {
+    if (!await NetworkAccess.isAvailable()) {
       throw StateError(
-        'Pesquisa Web bloqueada sem Wi-Fi para proteger os dados móveis.',
+        'Sem ligação à Internet. Liga o Wi-Fi ou os dados móveis e tenta novamente.',
       );
     }
     final uri = Uri.https('html.duckduckgo.com', '/html/', {'q': prompt});
@@ -44,10 +44,9 @@ class DuckDuckGoSearchService implements AssistantProviderService {
 
     final html = StringBuffer();
     await for (final chunk in response.stream.transform(utf8.decoder)) {
-      final currentConnections = await Connectivity().checkConnectivity();
-      if (!currentConnections.contains(ConnectivityResult.wifi)) {
+      if (!await NetworkAccess.isAvailable()) {
         throw StateError(
-          'Wi-Fi perdido durante a pesquisa. Pedido interrompido para proteger os dados móveis.',
+          'A ligação à Internet foi perdida durante a pesquisa. Pedido interrompido.',
         );
       }
       html.write(chunk);
