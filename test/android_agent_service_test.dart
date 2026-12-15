@@ -29,6 +29,15 @@ void main() {
     expect(action.uri.host, 'example.com');
   });
 
+  test('email and map commands produce safe external proposals', () {
+    final email = agent.propose('email para pessoa@example.com');
+    final map = agent.propose('mapa Luanda');
+
+    expect(email?.uri.scheme, 'mailto');
+    expect(map?.uri.host, 'www.google.com');
+    expect(map?.type, AndroidActionType.maps);
+  });
+
   test('unrecognized or risky command is not proposed', () {
     expect(agent.propose('apaga todas as minhas mensagens'), isNull);
     expect(agent.propose('instala esta aplicação sem perguntar'), isNull);
