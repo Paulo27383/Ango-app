@@ -43,7 +43,9 @@ class LocalModelInstaller {
 
     final request = http.Request('GET', LocalModelInfo.selected.downloadUrl);
     request.headers['User-Agent'] = 'PodolskyAI/1.0';
-    final response = await _client.send(request);
+    final response = await _client.send(request).timeout(
+      const Duration(seconds: 30),
+    );
 
     if (response.statusCode != HttpStatus.ok) {
       throw HttpException(
@@ -52,19 +54,32 @@ class LocalModelInstaller {
       );
     }
 
+    const maximumModelBytes = 300 * 1024 * 1024;
     final totalBytes = response.contentLength ?? 0;
+    if (totalBytes > maximumModelBytes) {
+      throw const FormatException(
+        'O ficheiro excede o limite de 300 MB. Download cancelado.',
+      );
+    }
     var receivedBytes = 0;
     final sink = partial.openWrite();
 
     try {
-      await for (final chunk in response.stream) {
+      await for (final chunk in response.stream.timeout(
+        const Duration(seconds: 30),
+      )) {
         if (!await _hasAllowedNetwork(allowMobileData)) {
           throw StateError(
             'A ligação foi perdida ou mudou para dados móveis sem autorização. Download interrompido.',
           );
         }
-        sink.add(chunk);
         receivedBytes += chunk.length;
+        if (receivedBytes > maximumModelBytes) {
+          throw const FormatException(
+            'O ficheiro excedeu o limite de 300 MB. Download cancelado.',
+          );
+        }
+        sink.add(chunk);
         if (totalBytes > 0) {
           onProgress((receivedBytes / totalBytes).clamp(0.0, 1.0).toDouble());
         }
