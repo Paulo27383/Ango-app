@@ -29,6 +29,7 @@
 ## Verificação
 - A primeira execução do GitHub Actions confirmou `flutter analyze` sem problemas; um teste falhou por expectativa desactualizada e foi corrigido. A validação seguinte confirmou análise estática e testes automáticos com sucesso; os novos testes de IP e certificados estão a ser adicionados numa execução posterior.
 - Não foi iniciada compilação APK Release.
+- O workflow Release exige endpoint e token para impedir APK sem motor; a chave é embutida apenas para teste privado e o APK não pode ser distribuído publicamente. Para produção falta gateway com autenticação individual.
 - A Release só deve ser iniciada depois de a validação ficar verde e de existir um endpoint de IA utilizável. Será produzida uma única APK Release, não uma Debug.
 
 ## Segurança e dados
