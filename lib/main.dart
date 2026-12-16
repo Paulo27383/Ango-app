@@ -594,13 +594,13 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       if (includeTextSearch) {
         try {
           final evidence = await _imageEvidenceSearch.searchDescription(result.text);
-          combined += '\\n\\nPesquisa textual de pistas públicas (não é pesquisa reversa):\\n${evidence.text}';
+          combined += '\n\nPesquisa textual de pistas públicas (não é pesquisa reversa):\n${evidence.text}';
           sources = evidence.sources;
         } catch (searchError) {
-          combined += '\\n\\nA pesquisa textual de pistas públicas não foi concluída: $searchError';
+          combined += '\n\nA pesquisa textual de pistas públicas não foi concluída: $searchError';
         }
       }
-      combined += '\\n\\n$metadata\\n\\n'
+      combined += '\n\n$metadata\n\n'
           'Limitação: a pesquisa textual procura páginas que mencionem pistas descritas. '
           'Não compara os pixels da fotografia, não confirma cópias exatas e não prova origem ou autoria.';
       await _saveMessage(
