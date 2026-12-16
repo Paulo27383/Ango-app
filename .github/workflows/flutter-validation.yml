@@ -1,27 +1,39 @@
-name: PODOLSKY Flutter Validation
+name: PODOLSKY Flutter and Cloud API Validation
 
-# Validate every change on the feature branch; this workflow never creates an APK.
 on:
   push:
     branches:
-      - feature/podolsky-own-model-foundation
+      - feature/podolsky-cloud-brain-v1
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: podolsky-flutter-validation
+  group: podolsky-cloud-validation
   cancel-in-progress: true
 
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout feature branch
+      - name: Checkout current branch
         uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          ref: feature/podolsky-own-model-foundation
+          python-version: '3.11'
+          cache: pip
+
+      - name: Validate server syntax
+        run: |
+          python3 -m py_compile server/app/main.py server/app/brain_provider.py server/app/sessions.py server/app/memory.py server/app/brain/model.py
+
+      - name: Test cloud brain contracts
+        run: |
+          python3 -m pip install pytest
+          PYTHONPATH=server python3 -m pytest -q server/tests
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -29,18 +41,11 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Validate Python server and training syntax
-        run: python3 -m py_compile server/app/main.py training/scripts/train_lora.py
-      - name: Test reverse image upload validation
-        run: |
-          python3 -m pip install pytest
-          PYTHONPATH=server:training/scripts python3 -m pytest -q server/tests training/tests
-
       - name: Resolve dependencies
         run: flutter pub get
 
       - name: Analyze Dart source
         run: flutter analyze
 
-      - name: Run automated tests
+      - name: Run Flutter tests
         run: flutter test
