@@ -103,6 +103,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     );
     if (widget.initializeDeviceServices) {
       unawaited(_loadHistory());
+      unawaited(_loadRemoteConfiguration());
     }
     if (widget.initializeDeviceServices) {
       _tts.setCompletionHandler(() {
@@ -594,6 +595,95 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     if (mounted) setState(() => _messages = []);
   }
 
+  Future<void> _loadRemoteConfiguration() async {
+    try {
+      await _remoteService.loadConfiguration();
+      if (mounted) setState(() {});
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Configuração segura indisponível: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _configureRemoteService() async {
+    final urlController = TextEditingController(
+      text: _remoteService.configuredBaseUrl,
+    );
+    final tokenController = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Ligar ao cérebro na nuvem'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: urlController,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                decoration: const InputDecoration(
+                  labelText: 'Endereço HTTPS do servidor',
+                  hintText: 'https://servidor.example',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: tokenController,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: const InputDecoration(
+                  labelText: 'Token de acesso',
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'O token é guardado no armazenamento seguro do Android e não é incorporado no APK. Só introduzas um token de um servidor que controlas ou em que confias.',
+                style: TextStyle(fontSize: 12, color: Color(0xFF8292A8)),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      try {
+        await _remoteService.configure(
+          baseUrl: urlController.text,
+          accessToken: tokenController.text,
+        );
+        if (mounted) {
+          setState(() {});
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('A configuração foi guardada com segurança.')),
+          );
+        }
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Configuração inválida: $error')),
+          );
+        }
+      }
+    }
+    urlController.dispose();
+    tokenController.dispose();
+  }
+
   void _showSettings() {
     showModalBottomSheet<void>(
       context: context,
@@ -622,6 +712,31 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                 style: TextStyle(fontSize: 12, color: Color(0xFF8292A8)),
               ),
               const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.cloud_outlined),
+                title: const Text('Configurar servidor de IA'),
+                subtitle: Text(
+                  _remoteService.isReady
+                      ? 'Endereço e token guardados no dispositivo'
+                      : 'Introduz o endereço e o token do teu servidor',
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _configureRemoteService();
+                },
+              ),
+              if (_remoteService.isReady)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.cloud_off_outlined),
+                  title: const Text('Desligar servidor de IA'),
+                  onTap: () async {
+                    Navigator.pop(sheetContext);
+                    await _remoteService.clearConfiguration();
+                    if (mounted) setState(() {});
+                  },
+                ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.delete_outline),
