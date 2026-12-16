@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+from privacy_scan import assert_no_sensitive_markers
+
 ALLOWED_ROLES = {"system", "user", "assistant"}
 
 
@@ -38,6 +40,7 @@ def load_approved_rows(path: Path, minimum_rows: int = 10) -> list[dict]:
                 raise ValueError(f"Line {number}: unsupported message role")
             if not isinstance(message.get("content"), str) or not message["content"].strip():
                 raise ValueError(f"Line {number}: message content cannot be empty")
+            assert_no_sensitive_markers(message["content"], context=f"line {number} message")
         if messages[-1]["role"] != "assistant":
             raise ValueError(f"Line {number}: conversation must end with assistant")
         rows.append({"messages": messages})
