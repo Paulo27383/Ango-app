@@ -1,5 +1,4 @@
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -52,7 +51,7 @@ def test_portuguese_angola_core_suite_is_present_and_diverse():
 def test_evaluation_prompts_do_not_duplicate_training_user_prompts():
     suite = Path(__file__).resolve().parents[1] / "evaluation" / "pt-AO-core.jsonl"
     training = Path(__file__).resolve().parents[1] / "data"
-    normalize = lambda value: re.sub(r"[^\w]+", " ", value.casefold(), flags=re.UNICODE).strip()
+    normalize = lambda value: " ".join("".join(char.casefold() if char.isalnum() else " " for char in value).split())
     eval_prompts = {normalize(item["prompt"]) for item in load_cases(suite)}
     training_prompts = set()
     for dataset in training.glob("*.jsonl"):
