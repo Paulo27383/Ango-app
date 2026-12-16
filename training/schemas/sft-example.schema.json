@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PODOLSKY supervised fine-tuning example",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["messages", "metadata"],
+  "properties": {
+    "messages": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "content"],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": ["system", "user", "assistant"]
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["language", "source", "review_status", "consent"],
+      "properties": {
+        "language": { "type": "string" },
+        "source": { "type": "string" },
+        "review_status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "consent": { "type": "boolean" },
+        "license": { "type": "string" },
+        "topic": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}
