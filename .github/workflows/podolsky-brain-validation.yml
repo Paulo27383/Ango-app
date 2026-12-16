@@ -36,6 +36,16 @@ jobs:
           python -m pip install -r server/requirements.txt pytest
           python -m pip install -r training/requirements.txt
 
+      - name: Set up Node.js for Cloudflare Worker tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Test Cloudflare free-tier brain gateway
+        run: |
+          cd cloudflare-worker
+          npm test
+
       - name: Compile Python sources
         run: |
           python -m compileall -q server/app training
