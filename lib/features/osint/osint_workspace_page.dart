@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -82,7 +83,7 @@ class _OsintWorkspacePageState extends State<OsintWorkspacePage> {
           ),
           const SizedBox(height: 18),
           DropdownButtonFormField<String>(
-            value: _kind,
+            initialValue: _kind,
             decoration: const InputDecoration(labelText: 'Tipo de pesquisa'),
             items: const [
               DropdownMenuItem(value: 'utilizador', child: Text('Nome de utilizador / termo público')),
