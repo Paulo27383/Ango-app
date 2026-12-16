@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/assistant/assistant_engine.dart';
 import '../../core/osint/osint_investigation_service.dart';
@@ -133,7 +134,7 @@ class _OsintWorkspacePageState extends State<OsintWorkspacePage> {
                   leading: const Icon(Icons.open_in_new, size: 18),
                   title: Text(source.host, overflow: TextOverflow.ellipsis),
                   subtitle: Text(source.toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
-                  onTap: () => launchUrlPlaceholder(context, source),
+                  onTap: () => launchUrl(source, mode: LaunchMode.externalApplication),
                 ),
             ],
           ],
@@ -141,21 +142,4 @@ class _OsintWorkspacePageState extends State<OsintWorkspacePage> {
       ),
     );
   }
-}
-
-Future<void> launchUrlPlaceholder(BuildContext context, Uri uri) async {
-  // Keep this page independent from platform URL plugins; opening is delegated
-  // to the system browser through the app's existing URL launcher dependency.
-  final messenger = ScaffoldMessenger.of(context);
-  try {
-    final launcher = await importUrlLauncher(uri);
-    if (!launcher) messenger.showSnackBar(const SnackBar(content: Text('Não foi possível abrir esta fonte.')));
-  } catch (_) {
-    messenger.showSnackBar(const SnackBar(content: Text('Não foi possível abrir esta fonte.')));
-  }
-}
-
-Future<bool> importUrlLauncher(Uri uri) async {
-  // Implemented in the same package dependency used by the main screen.
-  return launchUrlExternal(uri);
 }
