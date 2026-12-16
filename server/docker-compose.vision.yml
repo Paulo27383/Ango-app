@@ -1,0 +1,6 @@
+services:
+  podolsky-inference:
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/google-vision.json
+    volumes:
+      - ./secrets/google-vision.json:/run/secrets/google-vision.json:ro
