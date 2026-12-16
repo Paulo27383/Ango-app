@@ -3,3 +3,5 @@ uvicorn[standard]==0.34.2
 transformers==4.51.3
 accelerate==1.6.0
 safetensors==0.5.3
+python-multipart==0.0.20
+google-cloud-vision==3.10.1
