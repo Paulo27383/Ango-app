@@ -26,13 +26,20 @@ class AssistantEngine {
     required this.router,
     required this.localService,
     required this.webService,
+    this.cloudService,
   });
 
   final AssistantRequestRouter router;
   final AssistantProviderService localService;
   final AssistantProviderService webService;
+  final AssistantProviderService? cloudService;
 
   Future<AssistantReply> respond(AssistantRequest request) async {
+    final cloud = cloudService;
+    if (cloud != null) {
+      // Cloud-only mode: no local-model fallback and no paid provider fallback.
+      return cloud.answer(request.text, history: request.history);
+    }
     final plan = router.plan(request);
     if (plan.provider == AssistantProvider.local) {
       // Never send ordinary messages online as a silent fallback.
