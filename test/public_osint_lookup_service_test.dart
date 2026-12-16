@@ -79,6 +79,37 @@ void main() {
     service.dispose();
   });
 
+  test('public IP lookup includes RIPEstat ASN and source link', () async {
+    final client = MockClient((request) async {
+      if (request.url.host == 'rdap.org') {
+        return http.Response(jsonEncode({
+          'name': 'Example Network',
+          'handle': 'NET-EXAMPLE',
+          'ipVersion': 'v4',
+          'startAddress': '93.184.216.0',
+          'endAddress': '93.184.216.255',
+          'country': 'US',
+        }), 200);
+      }
+      if (request.url.host == 'stat.ripe.net') {
+        return http.Response(jsonEncode({
+          'data': {
+            'prefix': '93.184.216.0/24',
+            'holder': 'Example Transit',
+            'asns': [64500],
+          },
+        }), 200);
+      }
+      return http.Response('{}', 404);
+    });
+    final service = PublicOsintLookupService(client: client);
+    final result = await service.lookupIp('93.184.216.34');
+    expect(result.text, contains('AS64500'));
+    expect(result.text, contains('Example Transit'));
+    expect(result.sources, hasLength(2));
+    service.dispose();
+  });
+
   test('refuses private IP addresses', () async {
     var calls = 0;
     final service = PublicOsintLookupService(
