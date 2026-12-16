@@ -2,6 +2,12 @@ name: PODOLSKY Cloud Deploy
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "cloudflare-worker/**"
+      - ".github/workflows/podolsky-cloud-deploy.yml"
 
 permissions:
   contents: read
@@ -29,6 +35,7 @@ jobs:
 
   deploy:
     name: Deploy PODOLSKY brain to Cloudflare
+    if: github.event_name == 'workflow_dispatch'
     needs: test
     runs-on: ubuntu-latest
     steps:
@@ -45,7 +52,7 @@ jobs:
             echo "::error::Missing repository secret CLOUDFLARE_ACCOUNT_ID."
             exit 1
           fi
-          echo "Required Cloudflare secrets are present."
+          echo "Required Cloudflare deployment secrets are present."
 
       - name: Checkout
         uses: actions/checkout@v4
