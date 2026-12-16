@@ -24,30 +24,30 @@ abstract interface class AssistantProviderService {
 class AssistantEngine {
   const AssistantEngine({
     required this.router,
-    required this.localService,
+    required this.remoteService,
     required this.webService,
   });
 
   final AssistantRequestRouter router;
-  final AssistantProviderService localService;
+  final AssistantProviderService remoteService;
   final AssistantProviderService webService;
 
   Future<AssistantReply> respond(AssistantRequest request) async {
     final plan = router.plan(request);
-    if (plan.provider == AssistantProvider.local) {
-      // Never send ordinary messages online as a silent fallback.
-      return localService.answer(plan.query, history: request.history);
+    if (plan.provider == AssistantProvider.remote) {
+      // Send ordinary prompts only to the configured PODOLSKY inference server.
+      return remoteService.answer(plan.query, history: request.history);
     }
 
     try {
       final webReply = await webService.answer(plan.query);
-      if (!localService.isReady) return webReply;
+      if (!remoteService.isReady) return webReply;
 
       // Search stays small and private: only the current query goes online.
       // The local model may synthesize the returned snippets without sending
       // conversation history or search results to another remote service.
       try {
-        final synthesis = await localService.answer(
+        final synthesis = await remoteService.answer(
           'Responde em português usando apenas os resultados de pesquisa abaixo. '
           'Não inventes factos nem acrescentes informação externa. '
           'Se os resultados não forem suficientes, diz isso claramente. '
@@ -67,7 +67,7 @@ class AssistantEngine {
       }
     } catch (webError) {
       try {
-        final fallback = await localService.answer(
+        final fallback = await remoteService.answer(
           plan.query,
           history: request.history,
         );
