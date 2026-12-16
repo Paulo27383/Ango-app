@@ -146,4 +146,3 @@ def reverse_image_search(
         ],
         "retention": "PODOLSKY does not persist the uploaded image; multipart handling may temporarily buffer it until the request finishes.",
     }
-}
