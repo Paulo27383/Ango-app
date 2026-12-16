@@ -221,6 +221,33 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       ),
     );
 
+    final normalizedCommand = message.toLowerCase().trim();
+    if (normalizedCommand == 'diagnóstico' ||
+        normalizedCommand == 'diagnostico' ||
+        normalizedCommand == 'verifica o sistema' ||
+        normalizedCommand == 'estado da podolsky') {
+      String report;
+      try {
+        report = await _cloudService.diagnostics();
+      } catch (error) {
+        report = 'Não foi possível concluir o diagnóstico: $error';
+      }
+      await _saveMessage(
+        ConversationMessage(
+          role: 'assistant',
+          content: report,
+          createdAt: DateTime.now(),
+        ),
+      );
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _state = AssistantState.idle;
+        });
+      }
+      return;
+    }
+
     final proposal = _agent.propose(message);
     if (proposal != null) {
       try {
