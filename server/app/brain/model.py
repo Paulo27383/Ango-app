@@ -4,6 +4,7 @@ Weights are always initialized from scratch. This module never downloads checkpo
 """
 
 from dataclasses import asdict, dataclass
+import math
 
 import torch
 from torch import nn
@@ -109,18 +110,42 @@ class PodolskyDecoder(nn.Module):
 
     @torch.inference_mode()
     def generate(
-        self, input_ids: torch.Tensor, *, max_new_tokens: int = 128, temperature: float = 0.8
+        self,
+        input_ids: torch.Tensor,
+        *,
+        max_new_tokens: int = 128,
+        temperature: float = 0.8,
+        top_k: int = 0,
+        repetition_penalty: float = 1.0,
     ) -> torch.Tensor:
         if input_ids.ndim != 2 or input_ids.shape[0] != 1:
             raise ValueError("Generation currently accepts one conversation at a time.")
-        if temperature < 0.0 or temperature > 2.0:
-            raise ValueError("temperature must be between 0 and 2.")
+        if not 0 <= max_new_tokens <= 512:
+            raise ValueError("max_new_tokens must be between 0 and 512.")
+        if not math.isfinite(temperature) or not 0.0 <= temperature <= 2.0:
+            raise ValueError("temperature must be finite and between 0 and 2.")
+        if not isinstance(top_k, int) or not 0 <= top_k <= self.config.vocab_size:
+            raise ValueError("top_k must be zero (disabled) or a valid vocabulary size.")
+        if not math.isfinite(repetition_penalty) or not 0.5 <= repetition_penalty <= 4.0:
+            raise ValueError("repetition_penalty must be finite and between 0.5 and 4.")
         self.eval()
         generated = input_ids
         for _ in range(max_new_tokens):
             context = generated[:, -self.config.max_seq_len :]
             logits, _ = self(context)
-            next_logits = logits[:, -1, :]
+            next_logits = logits[:, -1, :].clone()
+
+            if repetition_penalty != 1.0:
+                for token_id in set(context[0].tolist()):
+                    value = next_logits[0, token_id]
+                    next_logits[0, token_id] = (
+                        value * repetition_penalty if value < 0 else value / repetition_penalty
+                    )
+
+            if top_k:
+                threshold = torch.topk(next_logits, top_k, dim=-1).values[:, -1, None]
+                next_logits = next_logits.masked_fill(next_logits < threshold, float("-inf"))
+
             if temperature == 0:
                 next_token = torch.argmax(next_logits, dim=-1, keepdim=True)
             else:
