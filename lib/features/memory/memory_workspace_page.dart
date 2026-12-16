@@ -109,7 +109,7 @@ class _MemoryWorkspacePageState extends State<MemoryWorkspacePage> {
               style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           const Text(
-            'Nada é recolhido automaticamente das conversas. O texto abaixo só é guardado depois de marcares o consentimento. Fica no armazenamento seguro Android, não é enviado para a nuvem e expira após 30 dias.',
+            'Nada é recolhido automaticamente das conversas. O texto só é guardado após consentimento e fica no armazenamento seguro Android. Por padrão não é enviado à nuvem; só será transmitido se ativares a opção numa mensagem e confirmares o envio ao servidor de IA. Expira após 30 dias.',
             style: TextStyle(color: Color(0xFF9EADC0), height: 1.4),
           ),
           const SizedBox(height: 18),
