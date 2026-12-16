@@ -14,6 +14,7 @@ import 'core/ai/remote_assistant_service.dart';
 import 'core/assistant/assistant_engine.dart';
 import 'core/assistant/assistant_request.dart';
 import 'core/memory/conversation_store.dart';
+import 'core/memory/local_memory_store.dart';
 import 'core/network/network_access.dart';
 import 'features/osint/osint_workspace_page.dart';
 import 'features/memory/memory_workspace_page.dart';
@@ -75,6 +76,8 @@ class _AssistantHomePageState extends State<AssistantHomePage>
   late final AssistantEngine _engine;
 
   final ConversationStore _memory = ConversationStore();
+  final LocalMemoryStore _approvedMemoryStore = LocalMemoryStore();
+  bool _includeApprovedMemory = false;
   final AndroidAgentService _agent = AndroidAgentService();
   final FlutterTts _tts = FlutterTts();
   final stt.SpeechToText _speech = stt.SpeechToText();
@@ -301,15 +304,88 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         false;
   }
 
+  Future<List<String>?> _confirmApprovedMemoryUse() async {
+    final entries = await _approvedMemoryStore.list();
+    if (entries.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ainda não tens memórias aprovadas para usar.')),
+        );
+      }
+      return null;
+    }
+    if (!mounted) return null;
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Enviar memórias ao cérebro na nuvem?'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'O texto abaixo será incluído apenas nesta mensagem e enviado ao servidor de IA que configuraste. Não será enviado à pesquisa web. Confirma que confias nesse servidor.',
+                ),
+                const SizedBox(height: 12),
+                for (final entry in entries.take(20))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text('• ${entry.content}'),
+                  ),
+                if (entries.length > 20)
+                  Text('Mais ${entries.length - 20} memórias não serão incluídas.'),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Não enviar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Autorizar nesta mensagem'),
+          ),
+        ],
+      ),
+    );
+    if (approved != true) return null;
+    return entries.take(20).map((entry) => entry.content).toList(growable: false);
+  }
+
   Future<void> _sendText() async {
     final message = _messageController.text.trim();
     if (message.isEmpty || _busy) return;
+    List<String> approvedMemoryContext = const [];
+    if (_includeApprovedMemory) {
+      try {
+        final selected = await _confirmApprovedMemoryUse();
+        if (selected == null) {
+          if (mounted) setState(() => _includeApprovedMemory = false);
+          return;
+        }
+        approvedMemoryContext = selected;
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Não foi possível ler a memória aprovada: $error')),
+          );
+          setState(() => _includeApprovedMemory = false);
+        }
+        return;
+      }
+    }
     FocusScope.of(context).unfocus();
     _messageController.clear();
 
     setState(() {
       _busy = true;
       _state = AssistantState.thinking;
+      _includeApprovedMemory = false;
     });
 
     final contextHistory = _messages
@@ -416,6 +492,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         AssistantRequest(
           text: message,
           allowWebSearch: true,
+          approvedMemory: approvedMemoryContext,
           history: recentContext
               .map(
                 (item) => AssistantContextMessage(
@@ -927,6 +1004,28 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                   )
                 else
                   const Spacer(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 0, 22, 4),
+                  child: CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    value: _includeApprovedMemory,
+                    onChanged: _busy
+                        ? null
+                        : (value) => setState(
+                              () => _includeApprovedMemory = value ?? false,
+                            ),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text(
+                      'Usar memórias aprovadas nesta mensagem',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    subtitle: const Text(
+                      'Só serão enviadas após confirmação explícita.',
+                      style: TextStyle(fontSize: 11, color: Color(0xFF8292A8)),
+                    ),
+                  ),
+                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
                   child: Row(
