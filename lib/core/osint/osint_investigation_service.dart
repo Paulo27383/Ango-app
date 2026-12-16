@@ -17,8 +17,8 @@ class OsintInvestigationService {
     final separator = command.indexOf(':');
     if (separator < 0) {
       throw ArgumentError(
-        'Formato: OSINT utilizador: nome, OSINT domínio: exemplo.ao '
-        'ou OSINT imagem: descrição visual.',
+        'Formato: OSINT utilizador: nome, OSINT domínio: exemplo.ao, '
+        'OSINT IP: 8.8.8.8 ou OSINT imagem: descrição visual.',
       );
     }
     final kind = command.substring(0, separator).trim().toLowerCase();
