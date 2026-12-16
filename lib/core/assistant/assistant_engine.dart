@@ -11,6 +11,8 @@ class AssistantReply {
 }
 
 abstract interface class AssistantProviderService {
+  bool get isReady;
+
   Future<AssistantReply> answer(
     String prompt, {
     List<AssistantContextMessage> history = const <AssistantContextMessage>[],
