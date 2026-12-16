@@ -7,7 +7,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from train_from_scratch import encode_examples, eligible_window_starts, load_corpus, split_examples_by_topic
+from train_from_scratch import encode_examples, eligible_window_starts, load_corpus, split_examples_by_topic, validation_improved
 from app.brain import ByteTokenizer
 
 
@@ -90,3 +90,8 @@ def test_topic_split_rejects_single_topic():
     examples = [[{"role": "assistant", "content": "Resposta"}] for _ in range(10)]
     with pytest.raises(ValueError, match="two distinct topics"):
         split_examples_by_topic(examples, ["mesmo"] * 10, 0.2, 42)
+
+def test_validation_improvement_requires_minimum_delta():
+    assert validation_improved(0.90, 1.0, 0.05)
+    assert not validation_improved(0.96, 1.0, 0.05)
+    assert not validation_improved(1.01, 1.0, 0.0)
