@@ -29,6 +29,9 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Validate Python server and training syntax
+        run: python3 -m py_compile server/app/main.py training/scripts/train_lora.py
+
       - name: Resolve dependencies
         run: flutter pub get
 
