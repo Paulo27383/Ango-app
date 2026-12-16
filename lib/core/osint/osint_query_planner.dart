@@ -18,14 +18,19 @@ class OsintQueryPlanner {
 
   OsintSearchPlan username(String value) {
     final handle = value.trim().replaceFirst(RegExp(r'^@'), '');
-    if (handle.isEmpty) throw ArgumentError('Indica um nome de utilizador.');
+    if (!RegExp(r'^[A-Za-z0-9._-]{1,64}$').hasMatch(handle)) {
+      throw ArgumentError(
+        'O nome de utilizador deve ter entre 1 e 64 caracteres: letras, números, ponto, hífen ou underscore.',
+      );
+    }
     return OsintSearchPlan(
       subject: handle,
-      scope: 'Presença pública associada ao nome de utilizador; correspondências não provam identidade.',
+      scope: 'Presença pública associada ao nome de utilizador; resultados podem ser incompletos e correspondências não provam identidade.',
       queries: [
-        '"$handle" (site:facebook.com OR site:instagram.com OR site:tiktok.com)',
-        '"$handle" (site:x.com OR site:linkedin.com OR site:youtube.com OR site:reddit.com)',
-        '"$handle" perfil OR account OR username',
+        'site:facebook.com "$handle" OR site:instagram.com "$handle"',
+        'site:tiktok.com "$handle" OR site:x.com "$handle"',
+        'site:linkedin.com "$handle" OR site:youtube.com "$handle"',
+        'site:reddit.com "$handle" OR "$handle" username profile',
       ],
     );
   }
