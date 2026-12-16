@@ -9,6 +9,7 @@ from pathlib import Path
 import torch
 
 ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_CASES = ROOT / "training" / "evaluation" / "pt-AO-core.jsonl"
 sys.path.insert(0, str(ROOT / "server"))
 from app.brain import BrainConfig, ByteTokenizer, PodolskyDecoder  # noqa: E402
 
@@ -38,7 +39,7 @@ def load_cases(path: Path) -> list[dict]:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--checkpoint", type=Path, required=True)
-    parser.add_argument("--cases", type=Path, default=ROOT / "evaluation" / "pt-AO-core.jsonl")
+    parser.add_argument("--cases", type=Path, default=DEFAULT_CASES)
     parser.add_argument("--output", type=Path, default=Path("podolsky-evaluation-results.jsonl"))
     parser.add_argument("--max-new-tokens", type=int, default=160)
     parser.add_argument("--temperature", type=float, default=0.0)
