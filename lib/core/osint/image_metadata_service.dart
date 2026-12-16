@@ -14,15 +14,15 @@ class ImageMetadataService {
     try {
       decoded = img.decodeImage(bytes);
     } catch (_) {
-      throw FormatException('Não foi possível descodificar esta imagem.');
+      throw const FormatException('Não foi possível descodificar esta imagem.');
     }
     if (decoded == null) {
-      throw FormatException('Não foi possível descodificar esta imagem.');
+      throw const FormatException('Não foi possível descodificar esta imagem.');
     }
     if (decoded.width <= 0 ||
         decoded.height <= 0 ||
         decoded.width * decoded.height > 16000000) {
-      throw FormatException('A imagem tem dimensões fora do limite seguro.');
+      throw const FormatException('A imagem tem dimensões fora do limite seguro.');
     }
 
     final oriented = img.bakeOrientation(decoded);
