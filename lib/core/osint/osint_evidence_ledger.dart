@@ -101,6 +101,14 @@ class OsintEvidenceLedger {
         explanation: 'Existem fontes com posições contraditórias. Não concluir; verificar datas, contexto e origem.',
       );
     }
+    if (evidence.every((item) => item.polarity == EvidencePolarity.contextOnly)) {
+      return OsintEvidenceAssessment(
+        status: hosts.length > 1 ? EvidenceAssessmentStatus.multipleHosts : EvidenceAssessmentStatus.singleSource,
+        evidence: evidence,
+        distinctHosts: hosts.length,
+        explanation: 'Foram recolhidas referências contextuais. Não corroboram uma alegação por si só; verificar cada fonte manualmente.',
+      );
+    }
     if (hosts.length > 1 && evidence.length > 1) {
       return OsintEvidenceAssessment(
         status: EvidenceAssessmentStatus.multipleHosts,
