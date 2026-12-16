@@ -1,21 +1,22 @@
 import os
 from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 import torch
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from app.authentication import AuthenticationConfigurationError, verify_bearer_token
+from app.brain import BrainConfig, ByteTokenizer, PodolskyDecoder
 from app.image_validation import ImageValidationError, validate_image
 
-MODEL_ID = os.getenv("PODOLSKY_MODEL_ID", "Qwen/Qwen2.5-0.5B-Instruct")
 API_TOKEN = os.getenv("PODOLSKY_API_TOKEN", "")
-MAX_NEW_TOKENS = int(os.getenv("PODOLSKY_MAX_NEW_TOKENS", "512"))
+CHECKPOINT_PATH = Path(os.getenv("PODOLSKY_CHECKPOINT", "/app/artifacts/podolsky-scratch.pt"))
+MAX_NEW_TOKENS = int(os.getenv("PODOLSKY_MAX_NEW_TOKENS", "128"))
 
-app = FastAPI(title="PODOLSKY Inference API", version="0.1.0")
+app = FastAPI(title="PODOLSKY Own Neural Brain API", version="0.2.0")
 origins = [x.strip() for x in os.getenv("PODOLSKY_CORS_ORIGINS", "").split(",") if x.strip()]
 if origins:
     app.add_middleware(
@@ -26,26 +27,18 @@ if origins:
         allow_headers=["Authorization", "Content-Type"],
     )
 
+
 class Message(BaseModel):
     role: str
     content: str = Field(max_length=12000)
 
+
 class ChatRequest(BaseModel):
     model: str = "podolsky"
     messages: list[Message] = Field(min_length=1, max_length=16)
-    temperature: float = Field(default=0.5, ge=0.0, le=1.5)
-    max_tokens: int = Field(default=512, ge=1, le=1024)
+    temperature: float = Field(default=0.5, ge=0.0, le=2.0)
+    max_tokens: int = Field(default=128, ge=1, le=512)
 
-@lru_cache(maxsize=1)
-def load_model():
-    tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
-    model = AutoModelForCausalLM.from_pretrained(
-        MODEL_ID,
-        torch_dtype=torch.float32,
-        low_cpu_mem_usage=True,
-    )
-    model.eval()
-    return tokenizer, model
 
 def authenticate(authorization: str | None = Header(default=None)):
     try:
@@ -55,36 +48,59 @@ def authenticate(authorization: str | None = Header(default=None)):
     if not valid:
         raise HTTPException(status_code=401, detail="Invalid API token.")
 
+
+@lru_cache(maxsize=1)
+def load_brain(checkpoint_path: str):
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+    if checkpoint.get("format") != "podolsky-scratch-v1":
+        raise RuntimeError("Unsupported PODOLSKY checkpoint format.")
+    metadata = checkpoint.get("metadata", {})
+    if metadata.get("initialization") != "random" or metadata.get("pretrained_weights") is not False:
+        raise RuntimeError("Checkpoint does not prove random initialization without pretrained weights.")
+    config = BrainConfig(**checkpoint["config"])
+    model = PodolskyDecoder(config)
+    model.load_state_dict(checkpoint["state_dict"], strict=True)
+    model.eval()
+    return ByteTokenizer(), model
+
+
 @app.get("/health")
 def health():
-    return {"status": "ok", "model": MODEL_ID}
+    ready = CHECKPOINT_PATH.is_file()
+    return {
+        "status": "ok" if ready else "brain_not_trained",
+        "brain": "podolsky-scratch-v1",
+        "checkpoint_ready": ready,
+        "pretrained_model": False,
+    }
+
 
 @app.post("/v1/chat/completions", dependencies=[Depends(authenticate)])
 def chat(request: ChatRequest) -> dict[str, Any]:
     if any(message.role not in {"system", "user", "assistant"} for message in request.messages):
         raise HTTPException(status_code=400, detail="Unsupported message role.")
-    tokenizer, model = load_model()
-    conversation = [{"role": m.role, "content": m.content} for m in request.messages]
-    prompt = tokenizer.apply_chat_template(
-        conversation,
-        tokenize=False,
-        add_generation_prompt=True,
-    )
-    inputs = tokenizer(prompt, return_tensors="pt")
+    if not CHECKPOINT_PATH.is_file():
+        raise HTTPException(status_code=503, detail="PODOLSKY own-brain checkpoint has not been trained yet.")
+    try:
+        tokenizer, model = load_brain(str(CHECKPOINT_PATH))
+    except Exception as error:
+        raise HTTPException(status_code=503, detail="PODOLSKY checkpoint could not be loaded safely.") from error
+
+    conversation = "\n".join(
+        f"{message.role.upper()}: {message.content.strip()}" for message in request.messages
+    ) + "\nASSISTANT:"
+    input_ids = torch.tensor([tokenizer.encode(conversation, add_bos=True)], dtype=torch.long)
     with torch.inference_mode():
-        output = model.generate(
-            **inputs,
-            max_new_tokens=min(request.max_tokens, MAX_NEW_TOKENS),
-            do_sample=request.temperature > 0,
-            temperature=max(request.temperature, 0.01),
-            pad_token_id=tokenizer.eos_token_id,
+        generated = model.generate(
+            input_ids,
+            max_new_tokens=min(request.max_tokens, MAX_NEW_TOKENS, model.config.max_seq_len),
+            temperature=request.temperature,
         )
-    generated = output[0][inputs["input_ids"].shape[1]:]
-    answer = tokenizer.decode(generated, skip_special_tokens=True).strip()
+    answer = tokenizer.decode(generated[0, input_ids.shape[1]:].tolist()).strip()
     return {
         "id": "podolsky-chat-completion",
         "object": "chat.completion",
-        "model": request.model,
+        "model": "podolsky-scratch-v1",
         "choices": [{"index": 0, "message": {"role": "assistant", "content": answer}, "finish_reason": "stop"}],
     }
 
@@ -105,17 +121,16 @@ def reverse_image_search(
     try:
         from google.cloud import vision
         client = vision.ImageAnnotatorClient()
-        response = client.web_detection(
-            image=vision.Image(content=content),
-            timeout=30,
-        )
+        response = client.web_detection(image=vision.Image(content=content), timeout=30)
     except Exception as error:
         raise HTTPException(status_code=502, detail="Reverse-image provider is unavailable or not configured.") from error
     if response.error.message:
         raise HTTPException(status_code=502, detail="The reverse-image provider could not process this image.")
     detection = response.web_detection
+
     def image_items(items):
         return [{"url": item.url, "score": getattr(item, "score", None)} for item in items if item.url]
+
     return {
         "provider": "Google Cloud Vision Web Detection",
         "full_matching_images": image_items(detection.full_matching_images),
@@ -131,3 +146,4 @@ def reverse_image_search(
         ],
         "retention": "PODOLSKY does not persist the uploaded image; multipart handling may temporarily buffer it until the request finishes.",
     }
+}
