@@ -10,7 +10,12 @@ class ImageMetadataService {
   /// Re-encodes pixels into a fresh JPEG so EXIF, GPS, IPTC and XMP metadata
   /// from the original file are not carried into the cloud upload.
   Uint8List sanitizeForCloudUpload(Uint8List bytes) {
-    final decoded = img.decodeImage(bytes);
+    img.Image? decoded;
+    try {
+      decoded = img.decodeImage(bytes);
+    } catch (_) {
+      throw FormatException('Não foi possível descodificar esta imagem.');
+    }
     if (decoded == null) {
       throw FormatException('Não foi possível descodificar esta imagem.');
     }
