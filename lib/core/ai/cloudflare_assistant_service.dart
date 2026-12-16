@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../assistant/assistant_engine.dart';
 import '../assistant/assistant_request.dart';
+import '../network/network_access.dart';
 
 /// Authenticated Cloudflare Workers AI client. The bearer token is stored
 /// in Android Keystore through flutter_secure_storage, never compiled into APK.
@@ -95,6 +96,39 @@ class CloudflareAssistantService implements AssistantProviderService {
       throw StateError('O cérebro na nuvem devolveu uma resposta vazia.');
     }
     return AssistantReply(text: text.trim());
+  }
+
+  Future<String> diagnostics() async {
+    final hasSavedToken = await hasToken();
+    final hasInternet = await NetworkAccess.isAvailable();
+    final lines = <String>[
+      'Diagnóstico da PODOLSKY',
+      'Internet: ${hasInternet ? 'disponível' : 'sem ligação'}',
+      'Token de acesso: ${hasSavedToken ? 'guardado no armazenamento protegido' : 'não configurado'}',
+    ];
+    if (!hasInternet) {
+      lines.add('Worker Cloudflare: não verificado por falta de Internet.');
+      return lines.join('\\n');
+    }
+    try {
+      final healthUri = endpoint.replace(path: '/health', query: null);
+      final response = await _client.get(
+        healthUri,
+        headers: const {'accept': 'application/json'},
+      ).timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) {
+        lines.add('Worker Cloudflare: resposta HTTP ${response.statusCode}.');
+        return lines.join('\\n');
+      }
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      lines.add('Worker Cloudflare: disponível.');
+      if (data['model'] is String) lines.add('Modelo configurado: ${data['model']}.');
+      if (data['billing_mode'] is String) lines.add('Plano: ${data['billing_mode']}.');
+      lines.add('Nota: o endpoint de saúde não valida o token da aplicação nem executa inferência.');
+    } catch (error) {
+      lines.add('Worker Cloudflare: não foi possível confirmar a ligação ($error).');
+    }
+    return lines.join('\\n');
   }
 
   void dispose() => _client.close();
