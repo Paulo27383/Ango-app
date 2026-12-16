@@ -38,3 +38,11 @@ Pull request: #1 (rascunho; ainda não integrado em `main`).
 - Nunca pedir, registar ou incluir tokens, passwords ou segredos no repositório ou APK.
 - Não alegar que uma capacidade está ativa sem a respetiva integração e verificação real.
 - Não gerar APK Release nem implantar o Worker até resolver o conflito do PR, concluir as verificações, rever a interface e obter aprovação explícita do utilizador.
+
+
+## Continuidade de contexto — etapa inicial
+
+- O histórico local continua a ser a fonte integral da conversa e permanece no dispositivo.
+- O pedido ao cérebro na nuvem passa a incluir até 10 mensagens anteriores, com até 1.000 caracteres por mensagem, em vez de 6 mensagens limitadas a 350 caracteres.
+- A instrução de sistema pede continuidade do objetivo em curso e respeito por decisões já tomadas.
+- Isto melhora o contexto imediato, mas ainda não constitui memória persistente na nuvem nem memória de projetos. Essa etapa depende de autenticação de proprietário/conta validada no servidor e de armazenamento persistente provisionado; não se deve expor memória partilhada apenas com um identificador enviado pelo cliente.
