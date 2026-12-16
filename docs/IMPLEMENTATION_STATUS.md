@@ -11,6 +11,7 @@ Pull request: #1 (rascunho; ainda não integrado em `main`).
 - Análise visual de fotografias com seleção da galeria na própria conversa, consentimento explícito antes do envio e limite de 3,8 MB.
 - Antes do envio para a nuvem, a imagem é descodificada, orientada, redimensionada quando necessário e re-encodificada em JPEG. Os metadados EXIF/GPS/IPTC/XMP do original não são incluídos na cópia enviada.
 - Extração local de metadados EXIF: os campos encontrados são apresentados na conversa e não são enviados ao Worker.
+- Pesquisa textual opcional de pistas públicas após análise visual: só é acionada quando o pedido solicita aparições/publicações online; envia ao DuckDuckGo uma descrição curta (até 240 caracteres), nunca a fotografia. Os links encontrados são anexados à resposta. Não é pesquisa reversa nem confirmação de cópias exatas.
 - Endpoint Worker `/v1/vision/analyze` preparado para Workers AI Gemma 4 Vision, com autenticação, validação de tipo/tamanho e sem fallback pago.
 - Testes automatizados Flutter e Worker adicionados aos workflows de validação.
 
