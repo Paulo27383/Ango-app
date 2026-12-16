@@ -6,7 +6,7 @@
 - Criado provider remoto compatível com OpenAI Chat Completions. O endpoint, modelo e token são injectados com `--dart-define`; não existe chave de servidor guardada no repositório.
 - Mensagens normais seguem para o motor remoto configurado. Perguntas de actualidade podem passar pela pesquisa Web; se o servidor remoto não estiver configurado, a app apresenta os resultados públicos sem síntese.
 - Pesquisa pública via DuckDuckGo HTML com fontes clicáveis.
-- Primeira camada OSINT integrada na conversa: comandos para pesquisa pública de nomes de utilizador, domínios, endereços IP e descrições de elementos visuais. As pesquisas são sequenciais e mostram fontes; as correspondências não são tratadas como prova de identidade.
+- Primeira camada OSINT integrada na conversa: comandos para pesquisa pública de nomes de utilizador, domínios, endereços IP e descrições de elementos visuais. O comando `OSINT IP:` está agora ligado ao encaminhamento do chat. As pesquisas são sequenciais e mostram fontes; as correspondências não são tratadas como prova de identidade.
 - Acções Android suportadas continuam a exigir confirmação.
 - Criados testes unitários para o planeador OSINT e actualizados os testes do motor e do router.
 - Workflow de validação aponta para esta branch. Workflow de Release manual também foi corrigido para compilar esta branch, não a antiga.
