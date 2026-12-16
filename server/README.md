@@ -1,50 +1,43 @@
-# PODOLSKY — servidor do cérebro neural próprio
+# PODOLSKY — API do cérebro na nuvem
 
-O backend agora contém um decoder Transformer byte-level desenvolvido no projeto e inicializado com pesos aleatórios. Não descarrega nem carrega Qwen, SmolLM, Transformers/Hugging Face ou outro checkpoint pré-treinado. O Android é apenas o cliente; o treino e a inferência destinam-se a um computador/servidor.
+## Estado nesta fase
 
-## Estado atual
+A etapa de treino do Transformer foi saltada, conforme decisão do projecto. O modelo experimental de pesos aleatórios não é usado para responder a mensagens.
 
-- Arquitetura neural experimental: criada.
-- Tokenizador UTF-8 byte-level: criado.
-- Pipeline de treino do zero: criado; exige pelo menos 10 exemplos aprovados com consentimento, origem e idioma.
-- Pesos treinados: ainda não existem.
-- Servidor público ou serviço pago: não configurado nem iniciado.
+- API FastAPI: implementada como base.
+- Interface neutra de fornecedor: criada em `app/brain_provider.py`.
+- Fornecedor de inferência: desativado por defeito; nenhum fornecedor externo está configurado.
+- Sessões: emite identificadores opacos, sem guardar conversas no servidor.
+- Memória: apenas contrato de dados com consentimento e expiração; não existe base de dados nem gravação activa.
+- Serviço público, alojamento pago, publicação ou billing: não configurados nem iniciados.
 
-Sem um checkpoint treinado, `GET /health` informa `brain_not_trained` e o endpoint de chat responde HTTP 503. Isto é intencional: o servidor não finge que pesos aleatórios já constituem uma IA útil.
+## Endpoints
 
-## Treinar num ambiente privado
+- `GET /health`: separa estado da API e estado do cérebro.
+- `POST /v1/sessions`: cria um identificador temporário; não persiste mensagens.
+- `POST /v1/chat/completions`: exige Bearer authentication e responde 503 enquanto não houver um fornecedor real aprovado.
+- `POST /v1/osint/reverse-image`: requer consentimento explícito e credenciais Google Cloud Vision; continua desactivado se o fornecedor não estiver configurado.
+
+A API estar online não significa que o cérebro esteja pronto. O endpoint de chat não deve inventar respostas nem usar os pesos aleatórios do Transformer.
+
+## Segurança e memória
+
+A memória definida em `app/memory.py` exige consentimento explícito, origem e prazo de expiração posterior à criação. É apenas um esquema validável, não uma funcionalidade de armazenamento.
+
+Antes de activar memória real, implementar autenticação individual, isolamento por utilizador, exportação, eliminação, retenção limitada e testes de acesso. Não armazenar imagens brutas, palavras-passe, tokens ou identificadores sensíveis.
+
+Os IDs de sessão são temporários e gerados no servidor; o servidor não associa a eles o conteúdo da conversa.
+
+## Próxima activação
+
+A escolha e activação de um fornecedor de inferência exige decisão separada, análise de custos, política de privacidade e autorização explícita. Não há serviços externos activos nesta fase.
+
+## Verificação local
 
 Na raiz do repositório:
 
 ```bash
-python -m pip install -r training/requirements.txt
-python training/train_from_scratch.py --dataset caminho/approved.jsonl --output artifacts/podolsky-scratch.pt --steps 1000 --device auto
-```
-
-O dataset deve seguir `training/schemas/sft-example.schema.json`; cada linha precisa de `review_status=approved`, `consent=true`, `source`, `language` e terminar com uma mensagem do assistente. Não enviar conversas privadas automaticamente para treino. Não guardar dataset ou checkpoint no Git.
-
-## Executar o backend (apenas depois de treinar)
-
-1. Preparar um checkpoint validado em `server/artifacts/podolsky-scratch.pt`.
-2. Definir `PODOLSKY_API_TOKEN` no ambiente do servidor.
-3. Definir `PODOLSKY_CHECKPOINT=/app/artifacts/podolsky-scratch.pt`.
-4. Executar Docker Compose. A porta continua limitada a loopback; não publicar sem TLS, autenticação por utilizador, quotas e política de privacidade.
-
-O backend carrega apenas checkpoints no formato `podolsky-scratch-v1` cuja metadata confirma inicialização aleatória e ausência de pesos pré-treinados.
-
-## API
-
-- `GET /health`
-- `POST /v1/chat/completions` com Bearer authentication.
-- `POST /v1/osint/reverse-image` com consentimento explícito. Este endpoint continua dependente do Google Cloud Vision e da respetiva configuração/billing; não está ativado nesta fase.
-
-## Limitações
-
-Este é um protótipo de investigação, não uma IA conversacional competente. Dez exemplos apenas validam o formato; não ensinam linguagem ou raciocínio. Treinar um modelo útil do zero exige muito texto licenciado, GPU, avaliação e iteração. Não há aprendizagem ilimitada ou melhoria automática garantida. Memória, pesquisa Web e OSINT serão componentes separados e não alteram por si só os pesos.
-
-## Verificação
-
-```bash
-python3 -m py_compile server/app/main.py server/app/brain/model.py training/train_from_scratch.py
+python3 -m py_compile server/app/main.py server/app/brain_provider.py server/app/sessions.py server/app/memory.py
+python3 -m pip install pytest
 PYTHONPATH=server python3 -m pytest -q server/tests
 ```
