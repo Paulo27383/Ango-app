@@ -1,5 +1,4 @@
 import os
-import secrets
 from functools import lru_cache
 from typing import Any
 
@@ -9,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+from app.authentication import AuthenticationConfigurationError, verify_bearer_token
 from app.image_validation import ImageValidationError, validate_image
 
 MODEL_ID = os.getenv("PODOLSKY_MODEL_ID", "Qwen/Qwen2.5-0.5B-Instruct")
@@ -48,10 +48,11 @@ def load_model():
     return tokenizer, model
 
 def authenticate(authorization: str | None = Header(default=None)):
-    if not API_TOKEN:
-        raise HTTPException(status_code=503, detail="Inference API is not configured.")
-    supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
-    if not secrets.compare_digest(supplied, API_TOKEN):
+    try:
+        valid = verify_bearer_token(authorization, API_TOKEN)
+    except AuthenticationConfigurationError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    if not valid:
         raise HTTPException(status_code=401, detail="Invalid API token.")
 
 @app.get("/health")
