@@ -112,7 +112,7 @@ class CloudflareAssistantService implements AssistantProviderService {
     if (!allowedTypes.contains(mimeType)) {
       throw ArgumentError('Formato não suportado. Usa JPEG, PNG ou WebP.');
     }
-    if (imageBytes.isEmpty || imageBytes.length > 3_800_000) {
+    if (imageBytes.isEmpty || imageBytes.length > 3800000) {
       throw ArgumentError('A imagem está vazia ou excede o limite de 3,8 MB.');
     }
     final token = await _storage.read(key: _tokenKey);
