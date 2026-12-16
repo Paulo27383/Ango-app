@@ -85,6 +85,7 @@ jobs:
 
       - name: Record artifact checksums and experiment limits
         run: |
+          cp training/evaluation/REVIEW-GUIDE.md artifacts/REVIEW-GUIDE.md
           sha256sum artifacts/podolsky-scratch-experiment.pt artifacts/compositional-review.jsonl > artifacts/SHA256SUMS.txt
           {
             echo "Experiment: tiny CPU smoke run"
