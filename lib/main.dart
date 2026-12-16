@@ -379,6 +379,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         return;
       }
     }
+    if (!mounted) return;
     FocusScope.of(context).unfocus();
     _messageController.clear();
 
