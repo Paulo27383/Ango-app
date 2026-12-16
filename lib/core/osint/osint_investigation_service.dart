@@ -1,6 +1,7 @@
 import '../assistant/assistant_engine.dart';
 import '../web/duckduckgo_search_service.dart';
 import 'osint_query_planner.dart';
+import 'osint_evidence_ledger.dart';
 import 'osint_technical_service.dart';
 
 /// Performs small, sequential public-web searches for an OSINT query.
@@ -12,6 +13,7 @@ class OsintInvestigationService {
   final DuckDuckGoSearchService _web;
   final OsintTechnicalService _technical;
   final OsintQueryPlanner _planner = const OsintQueryPlanner();
+  final OsintEvidenceLedger _ledger = const OsintEvidenceLedger();
 
   Future<AssistantReply> investigate(String command) async {
     final separator = command.indexOf(':');
@@ -57,7 +59,28 @@ class OsintInvestigationService {
       }
     }
 
-    final collectedAt = DateTime.now().toUtc().toIso8601String();
+    final collectedAtDate = DateTime.now().toUtc();
+    final evidence = sources.toList(growable: false).asMap().entries.map((entry) {
+      return OsintEvidence.create(
+        id: 'osint-${collectedAtDate.microsecondsSinceEpoch}-${entry.key}',
+        claimKey: 'search-context:$kind:${plan.subject.toLowerCase()}',
+        statement: 'Referência pública recolhida durante a pesquisa de "${plan.subject}".',
+        source: entry.value,
+        collectedAt: collectedAtDate,
+        polarity: EvidencePolarity.contextOnly,
+        limitation: 'A presença desta URL não confirma uma alegação nem a identidade de qualquer pessoa.',
+      );
+    }).toList(growable: false);
+    var evidenceReport = 'LIVRO DE EVIDÊNCIAS\\nNenhuma fonte pública utilizável foi recolhida.';
+    if (evidence.isNotEmpty) {
+      final assessment = _ledger.assess(evidence);
+      evidenceReport = 'LIVRO DE EVIDÊNCIAS\\n'
+          'Referências registadas: ${assessment.evidence.length}\\n'
+          'Hosts distintos: ${assessment.distinctHosts}\\n'
+          'Avaliação: ${assessment.explanation}\\n'
+          '${evidence.map((item) => '- ${item.source.host}: ${item.source}').join('\\n')}';
+    }
+    final collectedAt = collectedAtDate.toIso8601String();
     return AssistantReply(
       text: 'RELATÓRIO OSINT — ${plan.subject}\n'
           'Recolhido em (UTC): $collectedAt\n'
