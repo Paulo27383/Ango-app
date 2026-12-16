@@ -49,7 +49,8 @@ void main() {
     expect(result.text, contains('93.184.216.34'));
     expect(result.text, contains('a.iana-servers.net'));
     expect(result.text, contains('1995-08-14'));
-    expect(result.sources, hasLength(5));
+    expect(result.sources, hasLength(9));
+    expect(result.text, contains('Certificados públicos'));
     service.dispose();
   });
 
