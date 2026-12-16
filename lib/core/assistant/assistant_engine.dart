@@ -44,7 +44,7 @@ class AssistantEngine {
       if (!remoteService.isReady) return webReply;
 
       // Search stays small and private: only the current query goes online.
-      // The local model may synthesize the returned snippets without sending
+      // The remote PODOLSKY model may synthesize the returned snippets without sending
       // conversation history or search results to another remote service.
       try {
         final synthesis = await remoteService.answer(
@@ -62,7 +62,7 @@ class AssistantEngine {
           sources: webReply.sources,
         );
       } catch (_) {
-        // Raw search results remain useful if local synthesis fails.
+        // Raw search results remain useful if remote synthesis fails.
         return webReply;
       }
     } catch (webError) {
