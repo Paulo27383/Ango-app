@@ -21,6 +21,7 @@ import 'core/osint/public_osint_lookup_service.dart';
 import 'core/osint/image_metadata_service.dart';
 import 'core/osint/image_evidence_search_service.dart';
 import 'core/osint/public_username_search_service.dart';
+import 'core/osint/osint_report_builder.dart';
 import 'core/web/duckduckgo_search_service.dart';
 
 void main() {
@@ -248,6 +249,52 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     );
 
     final normalizedCommand = message.toLowerCase().trim();
+    if (normalizedCommand == 'relatorio osint' ||
+        normalizedCommand == 'relatório osint' ||
+        normalizedCommand == 'consolida osint' ||
+        normalizedCommand == 'consolidar osint') {
+      final entries = _messages
+          .where((item) => item.role == 'assistant' && item.sources.isNotEmpty)
+          .where((item) {
+            final text = item.content.toLowerCase();
+            return text.contains('relatório osint') ||
+                text.contains('pesquisa pública por nome de utilizador') ||
+                text.contains('pesquisa textual') ||
+                text.contains('certificados públicos');
+          })
+          .toList(growable: false)
+          .map((item) {
+            final text = item.content.toLowerCase();
+            final technical = text.contains('relatório osint') ||
+                text.contains('certificados públicos');
+            return OsintReportEntry(
+              title: technical
+                  ? 'Consulta técnica pública'
+                  : 'Resultado de pesquisa pública',
+              kind: technical ? 'technical' : 'search',
+              content: item.content,
+              observedAt: item.createdAt,
+              sources: item.sources,
+            );
+          })
+          .toList(growable: false);
+      final report = const OsintReportBuilder().build(entries);
+      await _saveMessage(
+        ConversationMessage(
+          role: 'assistant',
+          content: report.text,
+          createdAt: DateTime.now(),
+          sources: report.sources,
+        ),
+      );
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _state = AssistantState.idle;
+        });
+      }
+      return;
+    }
     if (normalizedCommand == 'diagnóstico' ||
         normalizedCommand == 'diagnostico' ||
         normalizedCommand == 'verifica o sistema' ||
