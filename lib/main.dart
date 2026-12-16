@@ -14,6 +14,7 @@ import 'core/assistant/assistant_engine.dart';
 import 'core/assistant/assistant_request.dart';
 import 'core/memory/conversation_store.dart';
 import 'core/network/network_access.dart';
+import 'core/osint/osint_investigation_service.dart';
 import 'core/web/duckduckgo_search_service.dart';
 
 void main() {
@@ -64,6 +65,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
   late final AnimationController _controller;
   late final RemoteAssistantService _remoteService;
   late final DuckDuckGoSearchService _webService;
+  late final OsintInvestigationService _osintService;
   late final AssistantEngine _engine;
 
   final ConversationStore _memory = ConversationStore();
@@ -87,6 +89,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     )..repeat();
     _remoteService = RemoteAssistantService();
     _webService = DuckDuckGoSearchService();
+    _osintService = OsintInvestigationService(_webService);
     _engine = AssistantEngine(
       router: const AssistantRequestRouter(),
       remoteService: _remoteService,
@@ -140,6 +143,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     _controller.dispose();
     _messageController.dispose();
     _webService.dispose();
+    _remoteService.dispose();
     if (widget.initializeDeviceServices) {
       if (_speechReady) unawaited(_speech.stop());
       if (_ttsSpeaking) unawaited(_tts.stop());
@@ -213,6 +217,40 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         createdAt: DateTime.now(),
       ),
     );
+
+    if (message.toLowerCase().startsWith('osint utilizador:') ||
+        message.toLowerCase().startsWith('osint username:') ||
+        message.toLowerCase().startsWith('osint domínio:') ||
+        message.toLowerCase().startsWith('osint dominio:') ||
+        message.toLowerCase().startsWith('osint imagem:') ||
+        message.toLowerCase().startsWith('osint image:')) {
+      try {
+        final report = await _osintService.investigate(message);
+        await _saveMessage(
+          ConversationMessage(
+            role: 'assistant',
+            content: report.text,
+            createdAt: DateTime.now(),
+            sources: report.sources,
+          ),
+        );
+      } catch (error) {
+        await _saveMessage(
+          ConversationMessage(
+            role: 'assistant',
+            content: 'A investigação OSINT não foi concluída: $error',
+            createdAt: DateTime.now(),
+          ),
+        );
+      }
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _state = AssistantState.idle;
+        });
+      }
+      return;
+    }
 
     final proposal = _agent.propose(message);
     if (proposal != null) {
@@ -301,14 +339,8 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       }
     } catch (error) {
       final messageText = error.toString().contains('ligação à Internet')
-          ? 'Não existe ligação à Internet. Liga o Wi-Fi ou os dados móveis, '
-              'ou usa o modelo local para continuar offline.'
-          : _modelReady
-              ? 'Não consegui concluir a resposta. Verifica a ligação e tenta novamente.'
-              : 'O modelo local ainda não está instalado. Para usar a pesquisa '
-                  'na Internet, começa a mensagem com “pesquisa na internet”. '
-                  'Mensagens comuns não são enviadas online automaticamente.\n\n'
-                  'Detalhe: $error';
+          ? 'Não existe ligação à Internet. Liga o Wi-Fi ou os dados móveis e tenta novamente.'
+          : 'Não consegui obter resposta do motor PODOLSKY. Confirma se o servidor de IA está configurado e acessível.\n\nDetalhe: $error';
       await _saveMessage(
         ConversationMessage(
           role: 'assistant',
