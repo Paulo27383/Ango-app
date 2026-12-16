@@ -34,7 +34,7 @@ jobs:
       - name: Test reverse image upload validation
         run: |
           python3 -m pip install pytest
-          PYTHONPATH=server python3 -m pytest -q server/tests
+          PYTHONPATH=server:training/scripts python3 -m pytest -q server/tests training/tests
 
       - name: Resolve dependencies
         run: flutter pub get
