@@ -222,6 +222,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         message.toLowerCase().startsWith('osint username:') ||
         message.toLowerCase().startsWith('osint domínio:') ||
         message.toLowerCase().startsWith('osint dominio:') ||
+        message.toLowerCase().startsWith('osint ip:') ||
         message.toLowerCase().startsWith('osint imagem:') ||
         message.toLowerCase().startsWith('osint image:')) {
       try {
