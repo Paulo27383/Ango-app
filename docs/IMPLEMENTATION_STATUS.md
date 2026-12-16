@@ -16,7 +16,7 @@
 - Pesquisa reversa real por imagem/semelhança visual e consulta de EXIF com consentimento.
 - Integrações oficiais ou autorizadas com APIs públicas de plataformas sociais.
 - Cruzamento avançado de observações, gestão de evidências, exportação de relatórios e fontes com datas/confiança.
-- Já existem consultas RDAP e DNS A/AAAA/MX/NS para domínios, registos públicos de certificados via Certificate Transparency e RDAP para endereços IP. Reputação de IP/domínio por fontes especializadas e relatórios exportáveis ainda estão pendentes.
+- Já existem consultas RDAP e DNS A/AAAA/MX/NS para domínios, registos públicos de certificados via Certificate Transparency e RDAP para endereços IP. A validação mais recente do GitHub Actions passou: Python, dependências Flutter, análise Dart e testes automáticos. Reputação de IP/domínio por fontes especializadas e relatórios exportáveis ainda estão pendentes.
 - Nenhum acesso a perfis privados, bypass de login, reconhecimento facial de pessoas desconhecidas ou rastreamento de localização privada será implementado.
 
 ## IA própria e treino
