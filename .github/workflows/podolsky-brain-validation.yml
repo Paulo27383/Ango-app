@@ -38,12 +38,14 @@ jobs:
 
       - name: Compile Python sources
         run: |
-          python -m py_compile server/app/main.py server/app/brain/model.py server/app/brain/tokenizer.py training/train_from_scratch.py
+          python -m py_compile server/app/main.py server/app/brain/model.py server/app/brain/tokenizer.py training/train_from_scratch.py training/evaluate_checkpoint.py
 
       - name: Run backend and scratch-training tests
         env:
           PYTHONPATH: server:training:training/scripts
         run: pytest -q server/tests training/tests
+          python -m json.tool training/schemas/sft-example.schema.json > /dev/null
+          python -m json.tool training/schemas/evaluation-case.schema.json > /dev/null
 
       - name: Ensure no pretrained model loader remains in the brain path
         run: |
