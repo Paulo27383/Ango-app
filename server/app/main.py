@@ -6,7 +6,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from app.authentication import AuthenticationConfigurationError, verify_bearer_token
-from app.brain_provider import (\n    ChatMessage,\n    GenerationOptions,\n    ProviderUnavailable,\n    build_provider,\n)
+from app.brain_provider import (
+    ChatMessage,
+    GenerationOptions,
+    ProviderUnavailable,
+    build_provider,
+)
 from app.image_validation import ImageValidationError, validate_image
 from app.sessions import SessionCreate, new_session_receipt
 
