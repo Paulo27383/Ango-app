@@ -175,12 +175,20 @@ jobs:
           test -s release-package/PODOLSKY-AI-1.0.0-release.apk
           test -s release-package/SHA256SUMS.txt
           test -s release-package/INSTALAR.txt
+          cd release-package
+          zip -q -0 PODOLSKY-AI-1.0.0-ANDROID-RELEASE.zip PODOLSKY-AI-1.0.0-release.apk SHA256SUMS.txt INSTALAR.txt
+          mkdir -p /tmp/podolsky-extract-check
+          unzip -t PODOLSKY-AI-1.0.0-ANDROID-RELEASE.zip
+          unzip -q PODOLSKY-AI-1.0.0-ANDROID-RELEASE.zip -d /tmp/podolsky-extract-check
+          cmp PODOLSKY-AI-1.0.0-release.apk /tmp/podolsky-extract-check/PODOLSKY-AI-1.0.0-release.apk
+          (cd /tmp/podolsky-extract-check && sha256sum -c SHA256SUMS.txt)
+          test -s /tmp/podolsky-extract-check/INSTALAR.txt
 
       - name: Upload verified release package
         uses: actions/upload-artifact@v4
         with:
           name: PODOLSKY-AI-1.0.0-ANDROID-RELEASE
-          path: release-package/
+          path: release-package/PODOLSKY-AI-1.0.0-ANDROID-RELEASE.zip
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
