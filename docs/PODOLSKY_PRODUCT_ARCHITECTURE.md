@@ -30,10 +30,10 @@ PODOLSKY AI is the creator's executor-style digital assistant for software creat
 OSINT is a central capability available through ordinary chat instructions, not a separate mode or menu.
 
 Supported planned workflows, subject to real provider integrations:
-- Public web search for names, usernames, public pages, domains, and indexed references.
+- Public web search for names, usernames, public pages, domains, and indexed references. The cloud conversation now routes explicit/current research through DuckDuckGo and passes the returned public snippets to Cloudflare for synthesis.
 - Cross-reference publicly accessible results from Facebook, Instagram, TikTok, X, LinkedIn, YouTube, and Reddit, subject to each platform's public access and terms.
 - Image-file analysis, EXIF metadata extraction when present, visible-content description, and public reverse/similar-image search only when a suitable provider is configured.
-- Domain, DNS, IP/ASN, certificate, and public technical metadata lookups.
+- Implemented in the current branch: public DNS A/AAAA/MX/NS lookups and RDAP domain/IP registration lookups, with source links and private/reserved IP rejection. ASN, certificate, and deeper infrastructure correlation remain future work.
 - Document metadata inspection when a user supplies a document.
 - Evidence-based reports with source URLs, retrieval dates, findings, limitations, and confidence labels.
 
@@ -51,9 +51,9 @@ Safety and privacy boundaries:
 - Conversation summarizer to condense long context without hiding or deleting original history.
 - Evidence notebook for OSINT/research: source, date, claim, confidence, and notes.
 - Report composer that turns findings into a structured, shareable report.
-- Response self-check for contradictions, unsupported claims, missing sources, and incomplete actions.
+- Cloud system instructions now request evidence-grounded answers and short task plans for complex requests. A deterministic response self-check and persistent task tracker remain future work.
 - Project memory cards for user-approved projects, editable and deletable by the user.
-- Diagnostics command that checks cloud connectivity, authentication status, and available capabilities without exposing secrets.
+- Implemented diagnostics command (`diagnóstico`) that checks Internet connectivity, whether the token is stored, and the public Worker health endpoint without exposing secrets. It explicitly does not claim to validate the bearer token or inference.
 - Privacy command that explains what data is stored locally and what is sent to cloud services.
 
 These are roadmap items until implemented and tested; never display them as working capabilities prematurely.
@@ -148,6 +148,6 @@ No Release is authorized merely because CI passes.
 - The existing app entry point had been changed from AssistantHomePage to a five-area PodolskyShell. This is being reverted to the original one-screen AssistantHomePage.
 - Cloud chat client and secure token storage exist, but runtime auth/inference still need live verification.
 - The web search service exists in the app, but its integration into the cloud-only chat path is not yet proven.
-- Reverse-image search, broad social-network cross-referencing, EXIF reporting, and creator server authentication are not yet verified as implemented.
+- Public DNS/RDAP domain and IP lookups are implemented in the branch. Reverse-image search, image upload/EXIF reporting, broad social-network cross-referencing, and creator server authentication are not yet implemented.
 - Cloudflare Worker runtime secret PODOLSKY_API_TOKEN still requires private verification in Cloudflare settings.
 - Local llama package/code references remain and require a separate safe audit; do not claim all local-model components are removed.
