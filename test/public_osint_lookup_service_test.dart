@@ -1,0 +1,89 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:podolsky/core/osint/public_osint_lookup_service.dart';
+
+void main() {
+  test('domain lookup returns DNS, RDAP metadata and source links', () async {
+    final client = MockClient((request) async {
+      if (request.url.host == 'dns.google') {
+        final type = request.url.queryParameters['type'];
+        final record = switch (type) {
+          'A' => '93.184.216.34',
+          'AAAA' => '2606:2800:220:1:248:1893:25c8:1946',
+          'MX' => '10 mail.example.com.',
+          _ => 'ns1.example.com.',
+        };
+        return http.Response(
+          jsonEncode({
+            'Status': 0,
+            'Answer': [
+              {'type': 1, 'TTL': 300, 'data': record},
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      return http.Response(
+        jsonEncode({
+          'ldhName': 'example.com',
+          'status': ['active'],
+          'nameservers': [
+            {'ldhName': 'a.iana-servers.net'},
+          ],
+          'events': [
+            {'eventAction': 'registration', 'eventDate': '1995-08-14T04:00:00Z'},
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/rdap+json'},
+      );
+    });
+    final service = PublicOsintLookupService(client: client);
+
+    final result = await service.lookupDomain('https://example.com/path');
+
+    expect(result.text, contains('93.184.216.34'));
+    expect(result.text, contains('a.iana-servers.net'));
+    expect(result.text, contains('1995-08-14'));
+    expect(result.sources, hasLength(5));
+    service.dispose();
+  });
+
+  test('rejects invalid domain names before making requests', () async {
+    var calls = 0;
+    final service = PublicOsintLookupService(
+      client: MockClient((_) async {
+        calls++;
+        return http.Response('{}', 200);
+      }),
+    );
+
+    await expectLater(
+      service.lookupDomain('localhost'),
+      throwsA(isA<ArgumentError>()),
+    );
+    expect(calls, 0);
+    service.dispose();
+  });
+
+  test('refuses private IP addresses', () async {
+    var calls = 0;
+    final service = PublicOsintLookupService(
+      client: MockClient((_) async {
+        calls++;
+        return http.Response('{}', 200);
+      }),
+    );
+
+    await expectLater(
+      service.lookupIp('192.168.1.10'),
+      throwsA(isA<ArgumentError>()),
+    );
+    expect(calls, 0);
+    service.dispose();
+  });
+}
