@@ -562,7 +562,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 340),
+        constraints: BoxConstraints(\n          maxWidth: MediaQuery.sizeOf(context).width * 0.88,\n        ),
         margin: const EdgeInsets.symmetric(vertical: 6),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
@@ -575,7 +575,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
           children: [
             SelectableText(
               message.content,
-              style: const TextStyle(height: 1.45, fontSize: 14),
+              style: const TextStyle(height: 1.5, fontSize: 16),
             ),
             if (message.sources.isNotEmpty) ...[
               const SizedBox(height: 10),
@@ -723,7 +723,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                       Expanded(
                         child: TextField(
                           controller: _messageController,
-                          textInputAction: TextInputAction.send,
+                          textInputAction: TextInputAction.send,\n                          minLines: 1,\n                          maxLines: 4,
                           onSubmitted: (_) => _sendText(),
                           decoration: InputDecoration(
                             hintText: 'Escreve ou fala uma mensagem…',
