@@ -20,6 +20,8 @@ def make_row(index, *, consent=True, status="approved"):
         "metadata": {
             "language": "pt-AO",
             "source": "conteúdo próprio de teste",
+            "license": "original-authored-test-content",
+            "license_verified": True,
             "review_status": status,
             "consent": consent,
         },
