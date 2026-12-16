@@ -5,7 +5,12 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from evaluate_checkpoint import load_cases
+from evaluate_checkpoint import DEFAULT_CASES, load_cases
+
+
+def test_default_evaluation_suite_path_exists():
+    assert DEFAULT_CASES.is_file()
+    assert DEFAULT_CASES.name == "pt-AO-core.jsonl"
 
 
 def case(case_id):
