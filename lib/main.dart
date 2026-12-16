@@ -19,6 +19,7 @@ import 'core/memory/conversation_store.dart';
 import 'core/network/network_access.dart';
 import 'core/osint/public_osint_lookup_service.dart';
 import 'core/osint/image_metadata_service.dart';
+import 'core/osint/image_evidence_search_service.dart';
 import 'core/web/duckduckgo_search_service.dart';
 
 void main() {
@@ -69,6 +70,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
   late final AnimationController _controller;
   late final LocalLlamaService _localService;
   late final DuckDuckGoSearchService _webService;
+  late final ImageEvidenceSearchService _imageEvidenceSearch;
   late final AssistantEngine _engine;
   late final CloudflareAssistantService _cloudService;
   late final PublicOsintLookupService _osintService;
@@ -98,6 +100,9 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     )..repeat();
     _localService = LocalLlamaService();
     _webService = DuckDuckGoSearchService();
+    _imageEvidenceSearch = ImageEvidenceSearchService(
+      search: (query) => _webService.answer(query),
+    );
     _cloudService = CloudflareAssistantService();
     _osintService = PublicOsintLookupService();
     _engine = AssistantEngine(
@@ -515,17 +520,18 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     };
   }
 
-  Future<bool> _confirmImageUpload() async {
+  Future<bool> _confirmImageUpload({required bool includeTextSearch}) async {
     return await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: const Text('Enviar fotografia para análise?'),
-            content: const Text(
+            content: Text(
               'A imagem será enviada pela Internet para o Cloudflare Workers AI. '
               'Isto consome dados móveis ou Wi-Fi. Os metadados EXIF, incluindo '
               'eventuais coordenadas GPS, serão lidos apenas neste telefone e não '
-              'serão enviados. A análise visual não faz reconhecimento facial nem '
-              'confirma onde a imagem foi publicada.',
+              'serão enviados. A análise visual não faz reconhecimento facial. '
+              '${includeTextSearch ? 'Como pediste para procurar aparições públicas, uma descrição textual da imagem também será enviada ao DuckDuckGo para pesquisa. A fotografia em si não será enviada ao motor de pesquisa. ' : ''}'
+              'A pesquisa textual não confirma correspondência exata nem substitui pesquisa reversa.',
             ),
             actions: [
               TextButton(
@@ -546,7 +552,11 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     final prompt = requestText.isEmpty
         ? 'Analisa esta fotografia: descreve os elementos visíveis, o cenário, objetos, texto legível e pistas visuais úteis. Separa observações de hipóteses e indica incertezas.'
         : requestText;
-    final confirmed = await _confirmImageUpload();
+    final normalizedRequest = requestText.toLowerCase();
+    final includeTextSearch = RegExp(
+      r'(onde aparece|onde foi publicada|publicad[ao] online|pesquisa reversa|pesquisa na internet|encontra[r]? cópias|investiga(r)? (esta )?(fotografia|imagem|foto))',
+    ).hasMatch(normalizedRequest);
+    final confirmed = await _confirmImageUpload(includeTextSearch: includeTextSearch);
     if (!confirmed || !mounted) return;
 
     setState(() {
@@ -579,14 +589,26 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         mimeType: 'image/jpeg',
         prompt: visualPrompt,
       );
-      final combined = '${result.text}\n\n$metadata\n\n'
-          'Nota: esta análise visual não pesquisou cópias da imagem na Internet '
-          'nem confirma onde foi publicada.';
+      var combined = result.text;
+      var sources = <Uri>[];
+      if (includeTextSearch) {
+        try {
+          final evidence = await _imageEvidenceSearch.searchDescription(result.text);
+          combined += '\\n\\nPesquisa textual de pistas públicas (não é pesquisa reversa):\\n${evidence.text}';
+          sources = evidence.sources;
+        } catch (searchError) {
+          combined += '\\n\\nA pesquisa textual de pistas públicas não foi concluída: $searchError';
+        }
+      }
+      combined += '\\n\\n$metadata\\n\\n'
+          'Limitação: a pesquisa textual procura páginas que mencionem pistas descritas. '
+          'Não compara os pixels da fotografia, não confirma cópias exatas e não prova origem ou autoria.';
       await _saveMessage(
         ConversationMessage(
           role: 'assistant',
           content: combined,
           createdAt: DateTime.now(),
+          sources: sources,
         ),
       );
       if (mounted) setState(() => _state = AssistantState.idle);
