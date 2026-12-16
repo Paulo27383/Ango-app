@@ -29,8 +29,7 @@ class RemoteAssistantService implements AssistantProviderService {
   }) async {
     if (!isReady) {
       throw StateError(
-        'O motor PODOLSKY requer URL do servidor e token de acesso configurados.'
-        'É necessário ligar um servidor de inferência compatível.',
+        'O motor PODOLSKY requer URL do servidor e token de acesso configurados.',
       );
     }
 
