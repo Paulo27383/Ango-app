@@ -74,14 +74,17 @@ A implementação disponível na branch `feature/podolsky-own-model-foundation` 
 - Para nomes de utilizador, quatro grupos de pesquisa indexada que cobrem Facebook/Instagram, TikTok/X, LinkedIn/YouTube e Reddit.
 - A pesquisa de nomes de utilizador valida o formato e apresenta explicitamente que uma correspondência não prova identidade.
 - Para IPs e domínios, consultas técnicas públicas RDAP; para domínios também DNS e certificados públicos.
-- Selecção de fotografia na galeria Android e leitura local de metadados EXIF JPEG comuns (fabricante, modelo, software, datas, orientação e GPS quando presentes). O ficheiro não é enviado para um servidor durante a leitura EXIF.
+- Selecção de fotografia na galeria Android e leitura local de metadados EXIF JPEG comuns (fabricante, modelo, software, datas, orientação e GPS quando presentes). A leitura EXIF não envia a imagem.\n- Pesquisa reversa opcional via Google Cloud Vision Web Detection: após consentimento explícito em cada utilização, o cliente envia a imagem ao backend autenticado; o endpoint limita uploads a 8 MB, valida MIME/assinatura e devolve correspondências exactas/parciais, imagens semelhantes e páginas públicas. O backend não guarda o ficheiro em armazenamento persistente, embora o processamento multipart possa usar buffer temporário.
 - Testes automatizados para validação de utilizadores, IPs/domínios e leitura EXIF.
 
 Ainda não está implementado:
-- Pesquisa reversa real por conteúdo da imagem ou comparação visual.
 - APIs oficiais autenticadas para redes sociais.
 - Correlação automática de observações entre várias fontes com uma matriz de evidências persistente.
 - Extração EXIF completa para HEIC/HEIF, PNG ou outros formatos.
 - Backend de IA remoto publicado e disponível em produção.
 
 Os resultados actuais dependem da indexação do motor de pesquisa, podem estar incompletos ou desactualizados e não permitem concluir que contas com o mesmo nome pertencem à mesma pessoa.
+
+
+## Pesquisa reversa de imagem — configuração pendente
+O código cliente e o endpoint autenticado estão implementados, mas a integração só funcionará depois de activar a Cloud Vision API, configurar facturação e instalar a chave de conta de serviço no servidor. A chave nunca deve entrar no APK nem no Git. A app pede autorização antes de cada envio. O serviço externo recebe a imagem; a PODOLSKY não a grava em armazenamento persistente. A pesquisa devolve pistas e URLs, não identificação facial nem prova de identidade. O servidor actual ainda usa autenticação partilhada de teste; não publicar a app com esse token embutido.
