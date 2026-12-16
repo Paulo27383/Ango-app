@@ -15,6 +15,21 @@ void main() {
       expect(query.length, lessThanOrEqualTo('fotografia imagem '.length + 240));
     });
 
+    test('passes only the bounded text query to the public search provider', () async {
+      String? receivedQuery;
+      final service = ImageEvidenceSearchService(
+        search: (query) async {
+          receivedQuery = query;
+          return const AssistantReply(text: 'Resultados públicos.');
+        },
+      );
+      final reply = await service.searchDescription(
+        'Uma ponte de pedra sobre um rio azul.\nDetalhes adicionais.',
+      );
+      expect(receivedQuery, 'fotografia imagem Uma ponte de pedra sobre um rio azul.');
+      expect(reply.text, 'Resultados públicos.');
+    });
+
     test('rejects descriptions that are too short', () {
       expect(
         () => ImageEvidenceSearchService.buildQuery('céu'),
