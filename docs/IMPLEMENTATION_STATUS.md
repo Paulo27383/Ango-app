@@ -16,19 +16,18 @@
 - Pesquisa reversa real por imagem/semelhança visual e consulta de EXIF com consentimento.
 - Integrações oficiais ou autorizadas com APIs públicas de plataformas sociais.
 - Cruzamento avançado de observações, gestão de evidências, exportação de relatórios e fontes com datas/confiança.
-- Módulos técnicos dedicados para DNS, RDAP/WHOIS, certificados e reputação de IP/domínio.
+- Já existe consulta RDAP e DNS A/AAAA/MX/NS para domínios. Ainda faltam certificados, reputação de IP/domínio e relatórios de evidências.
 - Nenhum acesso a perfis privados, bypass de login, reconhecimento facial de pessoas desconhecidas ou rastreamento de localização privada será implementado.
 
 ## IA própria e treino
 - Existe uma base de preparação LoRA em `training/`, incluindo validação de consentimento, aprovação e proveniência.
 - Nenhum modelo foi treinado ainda.
 - O treino exige GPU externa; não será executado no Android com 4 GB de RAM.
-- Ainda falta provisionar e executar o servidor próprio de inferência, escolher o modelo final após benchmark em português e configurar o endpoint de produção.
+- Foi acrescentado um servidor de inferência de referência em `server/`, compatível com Chat Completions e baseado no candidato Qwen2.5-0.5B-Instruct. Ainda não foi instalado, provisionado ou executado num servidor real; precisa de HTTPS, token forte e gateway de autenticação por utilizador antes de distribuição pública.
 - O cliente Android aceita uma API compatível, mas isso não significa que o servidor já exista ou esteja online.
 
 ## Verificação
-- O GitHub Actions de validação foi iniciado automaticamente após os commits desta branch.
-- Até à última consulta, os workflows estavam em execução; análise, testes e resultado final ainda não confirmados.
+- A primeira execução do GitHub Actions confirmou `flutter analyze` sem problemas; um teste falhou por expectativa desactualizada e foi corrigido. A validação seguinte está em execução.
 - Não foi iniciada compilação APK Release.
 - A Release só deve ser iniciada depois de a validação ficar verde e de existir um endpoint de IA utilizável. Será produzida uma única APK Release, não uma Debug.
 
