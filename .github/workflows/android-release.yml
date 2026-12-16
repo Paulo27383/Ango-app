@@ -14,7 +14,7 @@ jobs:
       - name: Checkout feature branch
         uses: actions/checkout@v4
         with:
-          ref: feature/local-model-engine
+          ref: feature/podolsky-own-model-foundation
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -65,30 +65,10 @@ jobs:
         with:
           packages: 'ndk;27.2.12479018'
 
-      - name: Configure Android for local inference
+      - name: Configure Android permissions for web, voice and OSINT
         run: |
           python3 - <<'PY'
           from pathlib import Path
-
-          gradle_files = [
-              Path("android/app/build.gradle"),
-              Path("android/app/build.gradle.kts"),
-          ]
-          for path in gradle_files:
-              if not path.exists():
-                  continue
-              content = path.read_text()
-              content = content.replace(
-                  "minSdk = flutter.minSdkVersion", "minSdk = 26"
-              )
-              content = content.replace(
-                  "minSdkVersion flutter.minSdkVersion", "minSdkVersion 26"
-              )
-              content = content.replace(
-                  "ndkVersion = flutter.ndkVersion",
-                  'ndkVersion = "27.2.12479018"',
-              )
-              path.write_text(content)
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           content = manifest.read_text()
