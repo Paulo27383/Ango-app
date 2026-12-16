@@ -5,6 +5,7 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -73,6 +74,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
   final FlutterTts _tts = FlutterTts();
   final stt.SpeechToText _speech = stt.SpeechToText();
   final TextEditingController _messageController = TextEditingController();
+  final ImagePicker _imagePicker = ImagePicker();
 
   AssistantState _state = AssistantState.idle;
   List<ConversationMessage> _messages = [];
@@ -190,6 +192,55 @@ class _AssistantHomePageState extends State<AssistantHomePage>
           ),
         ) ??
         false;
+  }
+
+
+  Future<void> _pickImageForAnalysis() async {
+    if (_busy) return;
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 100,
+      );
+      if (picked == null || !mounted) return;
+
+      setState(() {
+        _busy = true;
+        _state = AssistantState.thinking;
+      });
+      await _saveMessage(
+        ConversationMessage(
+          role: 'user',
+          content: 'Fotografia seleccionada para análise local.',
+          createdAt: DateTime.now(),
+        ),
+      );
+      final bytes = await picked.readAsBytes();
+      const metadataService = OsintImageMetadataService();
+      final report = metadataService.createReport(bytes);
+      await _saveMessage(
+        ConversationMessage(
+          role: 'assistant',
+          content: report,
+          createdAt: DateTime.now(),
+        ),
+      );
+    } catch (error) {
+      await _saveMessage(
+        ConversationMessage(
+          role: 'assistant',
+          content: 'Não foi possível analisar a fotografia: $error',
+          createdAt: DateTime.now(),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _state = AssistantState.idle;
+        });
+      }
+    }
   }
 
   Future<void> _sendText() async {
