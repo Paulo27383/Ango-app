@@ -35,6 +35,10 @@ def load_corpus(path: Path) -> tuple[list[list[dict]], int, str]:
             raise ValueError(f"Line {line_number} is not approved with explicit consent.")
         if not isinstance(metadata.get("source"), str) or not metadata["source"].strip():
             raise ValueError(f"Line {line_number} is missing source.")
+        if not isinstance(metadata.get("license"), str) or not metadata["license"].strip():
+            raise ValueError(f"Line {line_number} is missing a verified license declaration.")
+        if metadata.get("license_verified") is not True:
+            raise ValueError(f"Line {line_number} has no verified right-to-train declaration.")
         if not isinstance(metadata.get("language"), str) or not metadata["language"].strip():
             raise ValueError(f"Line {line_number} is missing language.")
         if len(messages) < 2 or not isinstance(messages[-1], dict) or messages[-1].get("role") != "assistant":
