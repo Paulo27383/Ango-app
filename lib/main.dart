@@ -16,6 +16,7 @@ import 'core/assistant/assistant_request.dart';
 import 'core/memory/conversation_store.dart';
 import 'core/network/network_access.dart';
 import 'core/osint/osint_investigation_service.dart';
+import 'core/osint/osint_image_metadata_service.dart';
 import 'core/web/duckduckgo_search_service.dart';
 
 void main() {
@@ -741,6 +742,11 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                   padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
                   child: Row(
                     children: [
+                      IconButton(
+                        tooltip: 'Analisar fotografia',
+                        onPressed: _busy ? null : _pickImageForAnalysis,
+                        icon: const Icon(Icons.image_search_rounded),
+                      ),
                       IconButton.filledTonal(
                         tooltip: _speech.isListening ? 'Parar de ouvir' : 'Falar',
                         onPressed: _busy ? null : _toggleListening,
