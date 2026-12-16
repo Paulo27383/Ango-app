@@ -200,7 +200,7 @@ class PublicOsintLookupService {
       lines.add('Dados de prefixo/ASN temporariamente indisponíveis.');
     }
     lines.add('A localização, quando indicada, refere-se ao registo da rede e não à localização física de uma pessoa.');
-    return AssistantReply(text: lines.join('\n'), sources: [uri]);
+    return AssistantReply(text: lines.join('\n'), sources: sources);
   }
 
   Future<_DnsResult> _lookupDns(String domain, String type) async {
