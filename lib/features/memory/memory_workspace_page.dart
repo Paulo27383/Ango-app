@@ -118,6 +118,7 @@ class _MemoryWorkspacePageState extends State<MemoryWorkspacePage> {
             minLines: 2,
             maxLines: 5,
             maxLength: 2000,
+            onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(
               labelText: 'Informação que autorizas guardar',
               hintText: 'Escreve apenas uma preferência ou informação útil…',
