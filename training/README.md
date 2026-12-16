@@ -25,3 +25,11 @@ O script divide exemplos inteiros entre treino e validação, aplica a perda ape
 ## Limitações
 
 Não existe aprendizagem ilimitada, memória não é treino e pesquisa Web não altera pesos. Esta primeira rede é experimental, com contexto curto e sem conhecimento prévio. Um cérebro útil treinado do zero exigirá corpus licenciado grande, GPU, avaliação independente e várias iterações.
+
+## Primeiro conjunto de aprendizagem (pt-AO)
+
+O ficheiro `data/seed_pt_ao.jsonl` contém 20 exemplos originais e curtos, escritos para iniciar a validação do formato em português de Angola. A licença declarada é CC0-1.0 para este conteúdo original do projeto. Antes de qualquer treino, confirma a origem e a revisão de cada exemplo.
+
+Este conjunto é apenas uma semente de teste: **não tem dimensão nem diversidade para treinar uma assistente útil**. Não executar um treino de produção com estes 20 exemplos, porque o resultado tenderia a decorar as respostas. Aumentar o corpus com milhares/milhões de exemplos de qualidade, diversos e legalmente utilizáveis, e manter um benchmark separado que nunca entra no treino.
+
+Para validar apenas o formato e o pipeline, usar o conjunto de semente num ambiente de teste. Um checkpoint resultante não deve ser ligado ao backend nem distribuído.
