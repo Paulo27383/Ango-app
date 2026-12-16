@@ -89,7 +89,7 @@ class OsintInvestigationService {
           'Pesquisas públicas executadas: ${plan.queries.length}. '
           'Confiança inicial: baixa até confirmação independente em fontes distintas. '
           'Uma correspondência de nome não prova identidade.\n\n'
-          '${reports.join('\n\n────────────────────\n\n')}',
+          '${reports.join('\\n\\n────────────────────\\n\\n')}\\n\\n'
           '$evidenceReport',
       sources: sources.toList(growable: false),
     );
