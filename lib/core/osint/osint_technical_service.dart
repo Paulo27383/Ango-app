@@ -82,7 +82,7 @@ class OsintTechnicalService {
               .take(8)
               .toList()
           : <String>[];
-      return 'DNS $type: ${values.isEmpty ? 'sem registos devolvidos' : values.join(', ')}\nFonte: $uri';
+      return "DNS $type: ${values.isEmpty ? 'sem registos devolvidos' : values.join(', ')}\nFonte: $uri";
     } catch (error) {
       return 'DNS $type: falha na consulta ($error).';
     }
