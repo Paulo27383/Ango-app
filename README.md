@@ -28,7 +28,7 @@ flutter build apk --release \
   --dart-define=PODOLSKY_API_KEY=SEGREDO
 ```
 
-Não publicar um APK com uma chave privada partilhada: uma chave embutida pode ser extraída. Em produção, preferir autenticação por utilizador e um backend que proteja as credenciais.
+Uma chave partilhada embutida no APK pode ser extraída. O workflow manual exige `PODOLSKY_API_BASE_URL` e `PODOLSKY_API_KEY` apenas para APK de teste privado; nunca distribuir esse APK publicamente. Em produção, implementar autenticação por utilizador e um gateway que proteja as credenciais.
 
 ## Servidor próprio de IA
 
