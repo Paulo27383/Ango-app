@@ -60,7 +60,7 @@ void main() {
     expect(result.text, contains('93.184.216.34'));
     expect(result.text, contains('a.iana-servers.net'));
     expect(result.text, contains('1995-08-14'));
-    expect(result.sources, hasLength(9));
+    expect(result.sources, hasLength(10));
     expect(result.text, contains('Certificados públicos'));
     expect(result.text, contains('Example CA'));
     expect(result.text, contains('Política DMARC'));
