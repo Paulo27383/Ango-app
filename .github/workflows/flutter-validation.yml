@@ -32,7 +32,7 @@ jobs:
 
       - name: Test cloud brain contracts
         run: |
-          python3 -m pip install pytest
+          python3 -m pip install pytest fastapi==0.115.12
           PYTHONPATH=server python3 -m pytest -q server/tests
 
       - name: Set up Flutter
