@@ -7,7 +7,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from train_from_scratch import encode_examples, eligible_window_starts, load_corpus
+from train_from_scratch import encode_examples, eligible_window_starts, load_corpus, split_examples_by_topic
 from app.brain import ByteTokenizer
 
 
@@ -31,10 +31,11 @@ def make_row(index, *, consent=True, status="approved"):
 def test_load_corpus_accepts_ten_approved_consented_examples(tmp_path):
     path = tmp_path / "approved.jsonl"
     path.write_text("\n".join(json.dumps(make_row(i)) for i in range(10)), encoding="utf-8")
-    examples, count, fingerprint = load_corpus(path)
+    examples, count, fingerprint, topics = load_corpus(path)
     assert count == 10
     assert examples[9][-1]["content"] == "Resposta 9"
     assert len(fingerprint) == 64
+    assert len(topics) == 10
 
 
 def test_load_corpus_rejects_unapproved_or_nonconsented_data(tmp_path):
@@ -70,3 +71,22 @@ def test_window_sampler_only_returns_windows_with_assistant_targets():
     assert len(starts) > 0
     for start in starts.tolist():
         assert bool((labels[start + 1:start + 4] != -100).any())
+
+
+
+def test_topic_split_keeps_related_examples_in_one_partition():
+    examples = [[{"role": "assistant", "content": f"Resposta {i}"}] for i in range(12)]
+    topics = ["redes"] * 3 + ["android"] * 3 + ["osint"] * 3 + ["python"] * 3
+    train, validation, train_topics, validation_topics = split_examples_by_topic(
+        examples, topics, validation_fraction=0.25, seed=7
+    )
+    assert set(train).isdisjoint(validation)
+    assert set(train_topics).isdisjoint(validation_topics)
+    assert len(train) + len(validation) == len(examples)
+    assert train_topics and validation_topics
+
+
+def test_topic_split_rejects_single_topic():
+    examples = [[{"role": "assistant", "content": "Resposta"}] for _ in range(10)]
+    with pytest.raises(ValueError, match="two distinct topics"):
+        split_examples_by_topic(examples, ["mesmo"] * 10, 0.2, 42)
