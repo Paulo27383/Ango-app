@@ -62,5 +62,5 @@ def test_evaluation_prompts_do_not_duplicate_training_user_prompts():
             row = json.loads(line)
             for message in row.get("messages", []):
                 if message.get("role") == "user":
-                    training_prompts.add(message.get("content", "").strip().casefold())
+                    training_prompts.add(normalize(message.get("content", "")))
     assert eval_prompts.isdisjoint(training_prompts)
