@@ -55,7 +55,7 @@ class AssistantRequestRouter {
     'pesquisa na internet',
     'procura na internet',
     'pesquisa online',
-    'na web',
+    'na web',\n    'pesquisa ',\n    'pesquisar ',\n    'procura ',\n    'procure ',\n    'investiga ',\n    'investigue ',\n    'cruza ',\n    'osint',\n    'fontes públicas',\n    'verifica na internet',
   ];
 
   AssistantPlan plan(AssistantRequest request) {
