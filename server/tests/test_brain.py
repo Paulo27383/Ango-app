@@ -1,4 +1,5 @@
 import torch
+import pytest
 
 from app.brain import BrainConfig, ByteTokenizer, PodolskyDecoder
 
@@ -38,3 +39,41 @@ def test_decoder_rejects_context_longer_than_configured_limit():
         assert "context length" in str(error)
     else:
         raise AssertionError("Expected context length validation.")
+
+def test_generation_supports_top_k_and_repetition_penalty():
+    config = BrainConfig(max_seq_len=16, d_model=32, n_heads=4, n_layers=1, dropout=0.0)
+    model = PodolskyDecoder(config)
+    prompt = torch.tensor([[ByteTokenizer.BOS_ID, 20, 21]])
+    output = model.generate(
+        prompt, max_new_tokens=3, temperature=0.7, top_k=8, repetition_penalty=1.2
+    )
+    assert output.shape[1] >= prompt.shape[1]
+    assert output.shape[1] <= prompt.shape[1] + 3
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"max_new_tokens": -1},
+        {"max_new_tokens": 513},
+        {"temperature": float("nan")},
+        {"top_k": -1},
+        {"top_k": ByteTokenizer.VOCAB_SIZE + 1},
+        {"repetition_penalty": 0.0},
+        {"repetition_penalty": float("inf")},
+    ],
+)
+def test_generation_rejects_invalid_controls(settings):
+    config = BrainConfig(max_seq_len=16, d_model=32, n_heads=4, n_layers=1)
+    model = PodolskyDecoder(config)
+    with pytest.raises(ValueError):
+        model.generate(torch.tensor([[ByteTokenizer.BOS_ID]]), **settings)
+
+
+def test_zero_temperature_generation_is_deterministic():
+    config = BrainConfig(max_seq_len=16, d_model=32, n_heads=4, n_layers=1, dropout=0.0)
+    model = PodolskyDecoder(config)
+    prompt = torch.tensor([[ByteTokenizer.BOS_ID, 15]])
+    first = model.generate(prompt, max_new_tokens=4, temperature=0)
+    second = model.generate(prompt, max_new_tokens=4, temperature=0)
+    assert torch.equal(first, second)
