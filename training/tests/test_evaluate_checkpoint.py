@@ -63,3 +63,18 @@ def test_evaluation_prompts_do_not_duplicate_training_user_prompts():
                 if message.get("role") == "user":
                     training_prompts.add(normalize(message.get("content", "")))
     assert eval_prompts.isdisjoint(training_prompts)
+
+
+def test_compositional_suite_is_separate_and_has_multi_constraint_cases():
+    root = Path(__file__).resolve().parents[1]
+    core = load_cases(root / "evaluation" / "pt-AO-core.jsonl")
+    compositional_path = root / "evaluation" / "pt-AO-compositional.jsonl"
+    compositional = load_cases(compositional_path)
+    assert len(compositional) >= 15
+    assert all(item["category"] == "raciocinio_composicional" for item in compositional)
+    assert all(item.get("evaluation_type") == "human_review" for item in compositional)
+    assert {item["id"] for item in core}.isdisjoint({item["id"] for item in compositional})
+    normalize = lambda value: " ".join("".join(char.casefold() if char.isalnum() else " " for char in value).split())
+    assert {normalize(item["prompt"]) for item in core}.isdisjoint(
+        {normalize(item["prompt"]) for item in compositional}
+    )
