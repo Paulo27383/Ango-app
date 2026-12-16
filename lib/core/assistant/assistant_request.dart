@@ -1,4 +1,4 @@
-enum AssistantProvider { local, web }
+enum AssistantProvider { cloud, web }
 
 class AssistantContextMessage {
   const AssistantContextMessage({
@@ -88,7 +88,7 @@ class AssistantRequestRouter {
     }
 
     return AssistantPlan(
-      provider: AssistantProvider.local,
+      provider: AssistantProvider.cloud,
       query: request.text.trim(),
       reason: 'A pergunta pode ser tratada diretamente pelo assistente.',
     );
