@@ -7,7 +7,7 @@ Pull request: #1 (rascunho; ainda não integrado em `main`).
 - Interface Flutter Android com uma única conversa, tema escuro e identidade visual animada. As novas capacidades são chamadas na mesma conversa.
 - Cliente de conversa Cloudflare Workers AI com autenticação Bearer guardada em armazenamento seguro do Android. O cliente não contém o segredo no código.
 - Pesquisa Web pública via DuckDuckGo, com resultados e URLs de origem apresentados na conversa. O serviço limita a transferência e interrompe-a se a ligação cair.
-- Consultas OSINT técnicas públicas para DNS (A, AAAA, MX, NS) e RDAP de domínios/IPs. IPs privados e reservados são rejeitados; os dados não identificam a localização física de uma pessoa.
+- Consultas OSINT técnicas públicas para DNS (A, AAAA, CNAME, MX, NS, TXT, CAA), leitura SPF/DMARC, RDAP de domínios/IPs, histórico público de certificados via crt.sh e prefixo/ASN via RIPEstat. IPs privados e reservados são rejeitados; os dados não identificam a localização física de uma pessoa.
 - Análise visual de fotografias com seleção da galeria na própria conversa, consentimento explícito antes do envio e limite de 3,8 MB.
 - Antes do envio para a nuvem, a imagem é descodificada, orientada, redimensionada quando necessário e re-encodificada em JPEG. Os metadados EXIF/GPS/IPTC/XMP do original não são incluídos na cópia enviada.
 - Extração local de metadados EXIF: os campos encontrados são apresentados na conversa e não são enviados ao Worker.
