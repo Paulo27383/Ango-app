@@ -9,11 +9,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+from app.image_validation import ImageValidationError, validate_image
+
 MODEL_ID = os.getenv("PODOLSKY_MODEL_ID", "Qwen/Qwen2.5-0.5B-Instruct")
 API_TOKEN = os.getenv("PODOLSKY_API_TOKEN", "")
 MAX_NEW_TOKENS = int(os.getenv("PODOLSKY_MAX_NEW_TOKENS", "512"))
-MAX_IMAGE_BYTES = 8 * 1024 * 1024
-ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
 
 app = FastAPI(title="PODOLSKY Inference API", version="0.1.0")
 origins = [x.strip() for x in os.getenv("PODOLSKY_CORS_ORIGINS", "").split(",") if x.strip()]
@@ -96,21 +96,11 @@ def reverse_image_search(
     """Send one user-selected image to Google Cloud Vision only after explicit consent."""
     if consent.strip().lower() != "true":
         raise HTTPException(status_code=400, detail="Explicit image-upload consent is required.")
-    if file.content_type not in ALLOWED_IMAGE_TYPES:
-        raise HTTPException(status_code=415, detail="Unsupported image type. Use JPEG, PNG, WEBP or GIF.")
-    content = file.file.read(MAX_IMAGE_BYTES + 1)
-    if not content:
-        raise HTTPException(status_code=400, detail="The selected image is empty.")
-    if len(content) > MAX_IMAGE_BYTES:
-        raise HTTPException(status_code=413, detail="Image exceeds the 8 MB limit.")
-    signatures = {
-        "image/jpeg": content.startswith(b"\xff\xd8\xff"),
-        "image/png": content.startswith(b"\x89PNG\r\n\x1a\n"),
-        "image/webp": len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP",
-        "image/gif": content.startswith((b"GIF87a", b"GIF89a")),
-    }
-    if not signatures.get(file.content_type, False):
-        raise HTTPException(status_code=415, detail="Image content does not match its declared type.")
+    content = file.file.read(8 * 1024 * 1024 + 1)
+    try:
+        validate_image(content, file.content_type or "")
+    except ImageValidationError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail) from error
     try:
         from google.cloud import vision
         client = vision.ImageAnnotatorClient()
