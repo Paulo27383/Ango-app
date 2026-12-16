@@ -74,7 +74,8 @@ A implementação disponível na branch `feature/podolsky-own-model-foundation` 
 - Para nomes de utilizador, quatro grupos de pesquisa indexada que cobrem Facebook/Instagram, TikTok/X, LinkedIn/YouTube e Reddit.
 - A pesquisa de nomes de utilizador valida o formato e apresenta explicitamente que uma correspondência não prova identidade.
 - Para IPs e domínios, consultas técnicas públicas RDAP; para domínios também DNS e certificados públicos.
-- Selecção de fotografia na galeria Android e leitura local de metadados EXIF JPEG comuns (fabricante, modelo, software, datas, orientação e GPS quando presentes). A leitura EXIF não envia a imagem.\n- Pesquisa reversa opcional via Google Cloud Vision Web Detection: após consentimento explícito em cada utilização, o cliente envia a imagem ao backend autenticado; o endpoint limita uploads a 8 MB, valida MIME/assinatura e devolve correspondências exactas/parciais, imagens semelhantes e páginas públicas. O backend não guarda o ficheiro em armazenamento persistente, embora o processamento multipart possa usar buffer temporário.
+- Selecção de fotografia na galeria Android e leitura local de metadados EXIF JPEG comuns (fabricante, modelo, software, datas, orientação e GPS quando presentes). A leitura EXIF não envia a imagem.
+- Pesquisa reversa opcional via Google Cloud Vision Web Detection: após consentimento explícito em cada utilização, o cliente envia a imagem ao backend autenticado; o endpoint limita uploads a 8 MB, valida MIME/assinatura e devolve correspondências exactas/parciais, imagens semelhantes e páginas públicas. O backend não guarda o ficheiro em armazenamento persistente, embora o processamento multipart possa usar buffer temporário.
 - Testes automatizados para validação de utilizadores, IPs/domínios e leitura EXIF.
 
 Ainda não está implementado:
