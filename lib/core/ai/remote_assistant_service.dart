@@ -1,26 +1,76 @@
 import 'dart:convert';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 import '../assistant/assistant_engine.dart';
 import '../assistant/assistant_request.dart';
 
-/// OpenAI-compatible remote inference. Secrets are injected at build time,
-/// never committed to the repository or embedded as a default credential.
+/// Remote inference configuration is entered by the device owner and stored
+/// with Android Keystore-backed secure storage. No API key is compiled in.
 class RemoteAssistantService implements AssistantProviderService {
-  RemoteAssistantService({http.Client? client})
-      : _client = client ?? http.Client();
+  RemoteAssistantService({
+    http.Client? client,
+    FlutterSecureStorage? storage,
+  })  : _client = client ?? http.Client(),
+        _storage = storage ?? const FlutterSecureStorage();
 
   final http.Client _client;
-  static const _baseUrl = String.fromEnvironment('PODOLSKY_API_BASE_URL');
-  static const _apiKey = String.fromEnvironment('PODOLSKY_API_KEY');
+  final FlutterSecureStorage _storage;
+  String _baseUrl = '';
+  String _apiKey = '';
   static const _model = String.fromEnvironment(
     'PODOLSKY_MODEL',
     defaultValue: 'podolsky',
   );
 
+  String get configuredBaseUrl => _baseUrl;
+  bool get hasAccessToken => _apiKey.isNotEmpty;
+
+  Future<void> loadConfiguration() async {
+    _baseUrl = await _storage.read(key: 'podolsky_api_base_url') ?? '';
+    _apiKey = await _storage.read(key: 'podolsky_api_token') ?? '';
+  }
+
   @override
   bool get isReady => _baseUrl.trim().isNotEmpty && _apiKey.trim().isNotEmpty;
+
+  Future<void> configure({
+    required String baseUrl,
+    required String accessToken,
+  }) async {
+    final normalizedUrl = baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+    final parsed = Uri.tryParse(normalizedUrl);
+    if (parsed == null ||
+        !parsed.hasScheme ||
+        !['http', 'https'].contains(parsed.scheme) ||
+        parsed.host.isEmpty ||
+        parsed.userInfo.isNotEmpty ||
+        parsed.hasFragment) {
+      throw ArgumentError('Indica um endereço HTTP/HTTPS válido.');
+    }
+    final isLoopback = parsed.host == 'localhost' ||
+        parsed.host == '127.0.0.1' ||
+        parsed.host == '::1';
+    if (parsed.scheme != 'https' && !isLoopback) {
+      throw ArgumentError('O servidor remoto tem de usar HTTPS.');
+    }
+    if (accessToken.trim().isEmpty) {
+      throw ArgumentError('O token de acesso não pode estar vazio.');
+    }
+
+    await _storage.write(key: 'podolsky_api_base_url', value: normalizedUrl);
+    await _storage.write(key: 'podolsky_api_token', value: accessToken.trim());
+    _baseUrl = normalizedUrl;
+    _apiKey = accessToken.trim();
+  }
+
+  Future<void> clearConfiguration() async {
+    await _storage.delete(key: 'podolsky_api_base_url');
+    await _storage.delete(key: 'podolsky_api_token');
+    _baseUrl = '';
+    _apiKey = '';
+  }
 
   @override
   Future<AssistantReply> answer(
@@ -29,30 +79,11 @@ class RemoteAssistantService implements AssistantProviderService {
   }) async {
     if (!isReady) {
       throw StateError(
-        'O motor PODOLSKY requer URL do servidor e token de acesso configurados.',
+        'O motor PODOLSKY requer o endereço do servidor e um token configurados nas definições.',
       );
     }
 
-    final base = Uri.tryParse(_baseUrl);
-    if (base == null ||
-        !base.hasScheme ||
-        !['http', 'https'].contains(base.scheme) ||
-        base.host.isEmpty ||
-        base.userInfo.isNotEmpty ||
-        base.hasFragment) {
-      throw StateError(
-        'PODOLSKY_API_BASE_URL não é um endereço HTTP/HTTPS válido.',
-      );
-    }
-    final isLoopback = base.host == 'localhost' ||
-        base.host == '127.0.0.1' ||
-        base.host == '::1';
-    if (base.scheme != 'https' && !isLoopback) {
-      throw StateError(
-        'O servidor PODOLSKY deve usar HTTPS fora do próprio dispositivo.',
-      );
-    }
-
+    final base = Uri.parse(_baseUrl);
     final cleanPath = base.path.replaceFirst(RegExp(r'/+$'), '');
     final endpoint = cleanPath.endsWith('/chat/completions')
         ? base
@@ -84,7 +115,7 @@ class RemoteAssistantService implements AssistantProviderService {
           endpoint,
           headers: {
             'Content-Type': 'application/json',
-            if (_apiKey.isNotEmpty) 'Authorization': 'Bearer $_apiKey',
+            'Authorization': 'Bearer $_apiKey',
           },
           body: jsonEncode({
             'model': _model,
