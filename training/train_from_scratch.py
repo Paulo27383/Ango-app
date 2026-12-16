@@ -17,8 +17,9 @@ from app.brain import BrainConfig, ByteTokenizer, PodolskyDecoder  # noqa: E402
 from privacy_scan import assert_no_sensitive_markers  # noqa: E402
 
 
-def load_corpus(path: Path) -> tuple[list[list[dict]], int, str]:
+def load_corpus(path: Path) -> tuple[list[list[dict]], int, str, list[str]]:
     accepted: list[list[dict]] = []
+    topics: list[str] = []
     digest = hashlib.sha256()
     for line_number, raw_line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if not raw_line.strip():
@@ -55,9 +56,40 @@ def load_corpus(path: Path) -> tuple[list[list[dict]], int, str]:
             assert_no_sensitive_markers(text, context=f"line {line_number} message")
             clean_messages.append({"role": role, "content": text.strip()})
         accepted.append(clean_messages)
+        topic = metadata.get("topic")
+        topics.append(topic.strip() if isinstance(topic, str) and topic.strip() else f"__untagged_{line_number}")
     if len(accepted) < 10:
         raise ValueError(f"At least 10 approved examples are required; found {len(accepted)}.")
-    return accepted, len(accepted), digest.hexdigest()
+    return accepted, len(accepted), digest.hexdigest(), topics
+
+
+def split_examples_by_topic(examples, topics, validation_fraction, seed):
+    """Split whole topics so near-duplicate prompts cannot leak across partitions."""
+    if len(examples) != len(topics):
+        raise ValueError("Every example must have exactly one topic label.")
+    grouped = {}
+    for index, topic in enumerate(topics):
+        grouped.setdefault(topic, []).append(index)
+    topic_names = list(grouped)
+    if len(topic_names) < 2:
+        raise ValueError("At least two distinct topics are required for topic-independent validation.")
+    random.Random(seed).shuffle(topic_names)
+    target = max(1, int(len(examples) * validation_fraction))
+    validation_topics = []
+    validation_count = 0
+    for topic in topic_names:
+        if len(validation_topics) >= len(topic_names) - 1:
+            break
+        validation_topics.append(topic)
+        validation_count += len(grouped[topic])
+        if validation_count >= target:
+            break
+    validation_set = set(validation_topics)
+    train_indices = [i for i, topic in enumerate(topics) if topic not in validation_set]
+    validation_indices = [i for i, topic in enumerate(topics) if topic in validation_set]
+    if not train_indices or not validation_indices:
+        raise ValueError("Topic split produced an empty training or validation partition.")
+    return train_indices, validation_indices, sorted(set(topics[i] for i in train_indices)), sorted(validation_set)
 
 
 def encode_examples(examples: list[list[dict]], tokenizer: ByteTokenizer):
@@ -150,12 +182,12 @@ def main() -> None:
     if device == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("CUDA was requested but is unavailable.")
 
-    examples, example_count, dataset_sha256 = load_corpus(args.dataset)
-    shuffled = list(examples)
-    random.shuffle(shuffled)
-    validation_count = max(1, int(len(shuffled) * args.validation_fraction))
-    validation_examples = shuffled[:validation_count]
-    training_examples = shuffled[validation_count:]
+    examples, example_count, dataset_sha256, topic_labels = load_corpus(args.dataset)
+    train_indices, validation_indices, training_topics, validation_topics = split_examples_by_topic(
+        examples, topic_labels, args.validation_fraction, args.seed
+    )
+    training_examples = [examples[i] for i in train_indices]
+    validation_examples = [examples[i] for i in validation_indices]
     tokenizer = ByteTokenizer()
     config = BrainConfig()
     train_ids, train_labels = encode_examples(training_examples, tokenizer)
@@ -214,6 +246,9 @@ def main() -> None:
                 "seed": args.seed,
                 "steps": args.steps,
                 "validation_fraction": args.validation_fraction,
+                "split_strategy": "topic_grouped_no_overlap",
+                "training_topics": training_topics,
+                "validation_topics": validation_topics,
                 "loss_scope": "assistant-target-tokens-only",
                 "metrics": history,
             },
