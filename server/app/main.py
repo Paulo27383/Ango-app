@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from app.authentication import AuthenticationConfigurationError, verify_bearer_token
-from app.brain_provider import build_provider
+from app.brain_provider import (\n    ChatMessage,\n    GenerationOptions,\n    ProviderUnavailable,\n    build_provider,\n)
 from app.image_validation import ImageValidationError, validate_image
 from app.sessions import SessionCreate, new_session_receipt
 
@@ -80,12 +80,29 @@ def chat(request: ChatRequest) -> dict[str, Any]:
             status_code=503,
             detail="PODOLSKY cloud brain is unavailable: no inference provider is configured.",
         )
-    # A real provider adapter must be implemented and reviewed before this route
-    # can generate responses. Never fall back to the untrained random Transformer.
-    raise HTTPException(
-        status_code=503,
-        detail="The configured provider adapter is not enabled in this build.",
-    )
+    try:
+        answer = brain_provider.generate(
+            [ChatMessage(role=item.role, content=item.content) for item in request.messages],
+            GenerationOptions(
+                temperature=request.temperature,
+                max_tokens=request.max_tokens,
+            ),
+        )
+    except ProviderUnavailable as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except Exception as error:
+        raise HTTPException(status_code=502, detail="The inference provider failed.") from error
+
+    return {
+        "id": "podolsky-chat-completion",
+        "object": "chat.completion",
+        "model": request.model,
+        "choices": [{
+            "index": 0,
+            "message": {"role": "assistant", "content": answer},
+            "finish_reason": "stop",
+        }],
+    }
 
 
 @app.post("/v1/osint/reverse-image", dependencies=[Depends(authenticate)])
