@@ -12,11 +12,12 @@ Assistente Android em Flutter com conversa por texto e voz, histórico local, on
 - OSINT inicial integrado na conversa: pesquisa de nomes de utilizador, domínios e descrições de elementos visuais em páginas públicas.
 - Histórico de conversas SQLite no dispositivo.
 - Acções Android limitadas e sujeitas a confirmação.
+- Servidor de inferência de referência em `server/`, separado do APK.
 - Treino LoRA separado em ambiente GPU; não é executado no telefone.
 
 ## Configuração do motor de IA
 
-O APK não inclui nem descarrega um modelo local. Para responder a mensagens normais é necessário um servidor de inferência compatível.
+O APK não inclui nem descarrega um modelo local. Para responder a mensagens normais é necessário um servidor de inferência compatível. Foi acrescentado um ponto de partida auto-hospedado em `server/`; ainda não está implantado nem online.
 
 Exemplo de parâmetros de compilação (usar apenas com um servidor próprio ou autorizado; não embutir uma chave privada no APK distribuído):
 
@@ -28,6 +29,10 @@ flutter build apk --release \
 ```
 
 Não publicar um APK com uma chave privada partilhada: uma chave embutida pode ser extraída. Em produção, preferir autenticação por utilizador e um backend que proteja as credenciais.
+
+## Servidor próprio de IA
+
+Consultar `server/README.md` para Docker Compose, modelo inicial e configuração. A configuração de referência usa CPU e pode ser lenta. Antes de distribuir a app, colocar o serviço atrás de HTTPS e implementar autenticação individual; uma chave partilhada dentro do APK pode ser extraída.
 
 ## OSINT — comandos iniciais
 
