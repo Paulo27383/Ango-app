@@ -18,7 +18,7 @@ Assistente Android em Flutter com conversa por texto e voz, histórico local, on
 
 O APK não inclui nem descarrega um modelo local. Para responder a mensagens normais é necessário um servidor de inferência compatível.
 
-Exemplo de parâmetros de compilação (usar apenas com um servidor próprio ou autorizado):
+Exemplo de parâmetros de compilação (usar apenas com um servidor próprio ou autorizado; não embutir uma chave privada no APK distribuído):
 
 ```bash
 flutter build apk --release \
