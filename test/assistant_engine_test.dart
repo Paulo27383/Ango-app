@@ -172,7 +172,7 @@ void main() {
       const AssistantRequest(text: 'Informação atual de hoje'),
     );
 
-    expect(reply.text, 'offline answer');
+    expect(reply.text, 'remote fallback answer');
     expect(reply.usedFallback, isTrue);
   });
 }
