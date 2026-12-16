@@ -15,6 +15,7 @@ import 'core/assistant/assistant_engine.dart';
 import 'core/assistant/assistant_request.dart';
 import 'core/memory/conversation_store.dart';
 import 'core/network/network_access.dart';
+import 'features/osint/osint_workspace_page.dart';
 import 'core/osint/osint_investigation_service.dart';
 import 'core/osint/osint_image_metadata_service.dart';
 import 'core/osint/reverse_image_search_service.dart';
@@ -855,6 +856,15 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                         icon: Icon(
                           _ttsSpeaking ? Icons.volume_off_rounded : Icons.volume_up_rounded,
                         ),
+                      ),
+                      IconButton(
+                        tooltip: 'Investigação OSINT',
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const OsintWorkspacePage(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.travel_explore_rounded),
                       ),
                       IconButton(
                         tooltip: 'Definições',
