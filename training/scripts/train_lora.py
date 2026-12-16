@@ -10,27 +10,11 @@ from peft import LoraConfig
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from trl import SFTConfig, SFTTrainer
 
+from dataset_validation import load_approved_rows
+
 DEFAULT_MODEL = "Qwen/Qwen2.5-0.5B-Instruct"
 
 
-def load_rows(path: Path):
-    rows = []
-    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        if not line.strip():
-            continue
-        row = json.loads(line)
-        meta = row.get("metadata", {})
-        if meta.get("review_status") != "approved" or meta.get("consent") is not True:
-            raise ValueError(f"Line {number}: explicit consent and approved review required")
-        if not meta.get("source") or not meta.get("language"):
-            raise ValueError(f"Line {number}: source and language are required")
-        messages = row.get("messages", [])
-        if len(messages) < 2 or messages[-1].get("role") != "assistant":
-            raise ValueError(f"Line {number}: conversation must end with assistant")
-        rows.append({"messages": messages})
-    if len(rows) < 10:
-        raise ValueError("At least 10 approved examples required; no training started.")
-    return rows
 
 
 def main():
@@ -59,7 +43,7 @@ def main():
             max_length=args.max_length,
             report_to="none",
         ),
-        train_dataset=Dataset.from_list(load_rows(args.dataset)),
+        train_dataset=Dataset.from_list(load_approved_rows(args.dataset)),
         processing_class=tokenizer,
         peft_config=LoraConfig(
             r=8, lora_alpha=16, lora_dropout=0.05, bias="none",
