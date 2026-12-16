@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:podolsky/core/assistant/assistant_engine.dart';
 import 'package:podolsky/core/osint/image_evidence_search_service.dart';
 
 void main() {
