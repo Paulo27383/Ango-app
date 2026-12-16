@@ -27,7 +27,7 @@
     "metadata": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["language", "source", "review_status", "consent"],
+      "required": ["language", "source", "review_status", "consent", "license", "license_verified"],
       "properties": {
         "language": { "type": "string" },
         "source": { "type": "string" },
@@ -36,6 +36,7 @@
           "enum": ["pending", "approved", "rejected"]
         },
         "consent": { "type": "boolean" },
+        "license_verified": { "type": "boolean", "const": true },
         "license": { "type": "string" },
         "topic": { "type": "string" },
         "created_at": { "type": "string", "format": "date-time" }
