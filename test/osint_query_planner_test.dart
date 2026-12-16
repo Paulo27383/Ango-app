@@ -7,8 +7,13 @@ void main() {
   test('creates public platform searches for a username', () {
     final plan = planner.username('@sample_handle');
     expect(plan.subject, 'sample_handle');
-    expect(plan.queries, hasLength(3));
+    expect(plan.queries, hasLength(4));
     expect(plan.queries.join(' '), contains('instagram.com'));
+    expect(plan.queries.join(' '), contains('tiktok.com'));
+    expect(plan.queries.join(' '), contains('linkedin.com'));
+    expect(plan.queries.join(' '), contains('reddit.com'));
+    expect(() => planner.username('nome com espaços'), throwsArgumentError);
+    expect(() => planner.username(''), throwsArgumentError);
     expect(plan.scope, contains('não provam identidade'));
   });
 
