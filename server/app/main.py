@@ -1,22 +1,19 @@
 import os
-from functools import lru_cache
-from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
-import torch
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from app.authentication import AuthenticationConfigurationError, verify_bearer_token
-from app.brain import BrainConfig, ByteTokenizer, PodolskyDecoder
+from app.brain_provider import build_provider
 from app.image_validation import ImageValidationError, validate_image
+from app.sessions import SessionCreate, new_session_receipt
 
 API_TOKEN = os.getenv("PODOLSKY_API_TOKEN", "")
-CHECKPOINT_PATH = Path(os.getenv("PODOLSKY_CHECKPOINT", "/app/artifacts/podolsky-scratch.pt"))
-MAX_NEW_TOKENS = int(os.getenv("PODOLSKY_MAX_NEW_TOKENS", "128"))
 
-app = FastAPI(title="PODOLSKY Own Neural Brain API", version="0.2.0")
+app = FastAPI(title="PODOLSKY Cloud Brain API", version="0.3.0")
+brain_provider = build_provider()
 origins = [x.strip() for x in os.getenv("PODOLSKY_CORS_ORIGINS", "").split(",") if x.strip()]
 if origins:
     app.add_middleware(
@@ -29,8 +26,8 @@ if origins:
 
 
 class Message(BaseModel):
-    role: str
-    content: str = Field(max_length=12000)
+    role: Literal["system", "user", "assistant"]
+    content: str = Field(min_length=1, max_length=12000)
 
 
 class ChatRequest(BaseModel):
@@ -38,8 +35,6 @@ class ChatRequest(BaseModel):
     messages: list[Message] = Field(min_length=1, max_length=16)
     temperature: float = Field(default=0.5, ge=0.0, le=2.0)
     max_tokens: int = Field(default=128, ge=1, le=512)
-    top_k: int = Field(default=40, ge=0, le=259)
-    repetition_penalty: float = Field(default=1.1, ge=0.5, le=4.0)
 
 
 def authenticate(authorization: str | None = Header(default=None)):
@@ -51,64 +46,46 @@ def authenticate(authorization: str | None = Header(default=None)):
         raise HTTPException(status_code=401, detail="Invalid API token.")
 
 
-@lru_cache(maxsize=1)
-def load_brain(checkpoint_path: str):
-    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
-    if checkpoint.get("format") != "podolsky-scratch-v1":
-        raise RuntimeError("Unsupported PODOLSKY checkpoint format.")
-    metadata = checkpoint.get("metadata", {})
-    if metadata.get("initialization") != "random" or metadata.get("pretrained_weights") is not False:
-        raise RuntimeError("Checkpoint does not prove random initialization without pretrained weights.")
-    config = BrainConfig(**checkpoint["config"])
-    model = PodolskyDecoder(config)
-    model.load_state_dict(checkpoint["state_dict"], strict=True)
-    model.eval()
-    return ByteTokenizer(), model
-
-
 @app.get("/health")
 def health():
-    ready = CHECKPOINT_PATH.is_file()
+    provider_status = brain_provider.status()
     return {
-        "status": "ok" if ready else "brain_not_trained",
-        "brain": "podolsky-scratch-v1",
-        "checkpoint_ready": ready,
-        "pretrained_model": False,
+        "api_status": "ok",
+        "brain_status": "ready" if provider_status.ready else "unavailable",
+        "provider_configured": provider_status.configured,
+        "provider": provider_status.provider,
+        "model_training": "skipped",
+        "conversation_persistence": "disabled",
+        "memory_persistence": "disabled",
+    }
+
+
+@app.post("/v1/sessions", dependencies=[Depends(authenticate)])
+def create_session(request: SessionCreate):
+    # The client receives an opaque ID; no conversation or profile data is stored.
+    receipt = new_session_receipt()
+    return {
+        "session_id": receipt.session_id,
+        "created_at": receipt.created_at.isoformat(),
+        "persistence": receipt.persistence,
+        "label": request.label,
     }
 
 
 @app.post("/v1/chat/completions", dependencies=[Depends(authenticate)])
 def chat(request: ChatRequest) -> dict[str, Any]:
-    if any(message.role not in {"system", "user", "assistant"} for message in request.messages):
-        raise HTTPException(status_code=400, detail="Unsupported message role.")
-    if not CHECKPOINT_PATH.is_file():
-        raise HTTPException(status_code=503, detail="PODOLSKY own-brain checkpoint has not been trained yet.")
-    try:
-        tokenizer, model = load_brain(str(CHECKPOINT_PATH))
-    except Exception as error:
-        raise HTTPException(status_code=503, detail="PODOLSKY checkpoint could not be loaded safely.") from error
-
-    conversation = "\n".join(
-        f"{message.role.upper()}: {message.content.strip()}" for message in request.messages
-    ) + "\nASSISTANT:"
-    encoded_prompt = tokenizer.encode(conversation, add_bos=True)
-    encoded_prompt = encoded_prompt[-model.config.max_seq_len:]
-    input_ids = torch.tensor([encoded_prompt], dtype=torch.long)
-    with torch.inference_mode():
-        generated = model.generate(
-            input_ids,
-            max_new_tokens=min(request.max_tokens, MAX_NEW_TOKENS, model.config.max_seq_len),
-            temperature=request.temperature,
-            top_k=min(request.top_k, model.config.vocab_size),
-            repetition_penalty=request.repetition_penalty,
+    provider_status = brain_provider.status()
+    if not provider_status.ready:
+        raise HTTPException(
+            status_code=503,
+            detail="PODOLSKY cloud brain is unavailable: no inference provider is configured.",
         )
-    answer = tokenizer.decode(generated[0, input_ids.shape[1]:].tolist()).strip()
-    return {
-        "id": "podolsky-chat-completion",
-        "object": "chat.completion",
-        "model": "podolsky-scratch-v1",
-        "choices": [{"index": 0, "message": {"role": "assistant", "content": answer}, "finish_reason": "stop"}],
-    }
+    # A real provider adapter must be implemented and reviewed before this route
+    # can generate responses. Never fall back to the untrained random Transformer.
+    raise HTTPException(
+        status_code=503,
+        detail="The configured provider adapter is not enabled in this build.",
+    )
 
 
 @app.post("/v1/osint/reverse-image", dependencies=[Depends(authenticate)])
