@@ -8,9 +8,9 @@ This is a self-hosted, OpenAI-compatible starter server for the selected initial
 2. Create a strong random token on that server and export it as `PODOLSKY_API_TOKEN`.
 3. Run `docker compose up -d --build`.
 4. Wait for the model to download on the server; check `/health`.
-5. Configure the Android release secret `PODOLSKY_API_BASE_URL` with the public HTTPS base URL of this service (reverse proxy with TLS required) and the matching `PODOLSKY_API_KEY` only for private testing.
+5. Configure the Android release secret `PODOLSKY_API_BASE_URL` with the public HTTPS base URL of this service and the matching `PODOLSKY_API_KEY` only for private testing.
 
-Do not expose port 8000 directly to the public Internet. Put it behind HTTPS, rate limiting and a firewall. For a public Android release, do not embed a shared API token in the APK; add per-user authentication and a token-issuing gateway first. The app currently reads build-time constants, so a public client cannot keep a shared token secret.
+The compose file binds the inference port to loopback (127.0.0.1), not to the public network. Configure a TLS reverse proxy using `server/nginx/podolsky.conf.example`, replace its example hostname and certificate paths, and apply your host firewall. The sample Nginx policy caps request bodies at 9 MB and adds a basic per-IP request limit; tune it for real expected traffic and put stronger quotas at the application gateway.
 
 ## API
 
@@ -18,7 +18,7 @@ Do not expose port 8000 directly to the public Internet. Put it behind HTTPS, ra
 - `POST /v1/chat/completions` with Bearer authentication.
 - `POST /v1/osint/reverse-image` with Bearer authentication, multipart field `file`, and explicit `consent=true`. Accepts JPEG, PNG, WEBP and GIF up to 8 MB.
 
-Example endpoint: `https://SEU-DOMINIO/v1/osint/reverse-image` (the domain is supplied only after deploying the server behind HTTPS). The route returns JSON with match categories and public result URLs; it is not a direct Google URL.
+The route returns JSON with match categories and public result URLs; it is not a direct Google URL.
 
 ## Optional reverse-image search
 
@@ -32,7 +32,11 @@ To enable the provider:
 
 The overlay mounts that JSON file read-only at `/run/secrets/google-vision.json`. The API uses the `GOOGLE_APPLICATION_CREDENTIALS` environment variable. Never put the Google service-account key in the Android app or repository. The endpoint does not save uploads to application storage; multipart handling may temporarily buffer a file while the request is processed and it is discarded when processing ends. Google Cloud processes the image under the applicable Google Cloud terms.
 
-This starter still lacks per-user authentication, quotas/rate limiting, persistent conversation storage, model fine-tuning and streaming responses. The shared build-time mobile token is only suitable for private testing and must not be used for a public release. Do not treat this server as production hardened.
+## Release and security status
+
+This starter still lacks per-user authentication, quotas enforced by the application gateway, persistent conversation storage, model fine-tuning and streaming responses. The shared build-time mobile token is only suitable for private testing and must not be used for a public release. The Android Release workflow also requires server URL and API key secrets. No production server URL, credentials, Vision account or billable provider configuration has been supplied, so do not start a release build or enable Cloud Vision billing yet.
+
+Before public release, implement per-user authentication/token issuance, account-level quotas, abuse monitoring, secret rotation, operational alerts and a privacy/retention policy. Never embed a shared API token or Google service-account key in a public APK.
 
 ## Validate locally
 
