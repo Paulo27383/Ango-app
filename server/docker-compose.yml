@@ -2,20 +2,17 @@ services:
   podolsky-inference:
     build: .
     restart: unless-stopped
-    # Bind to loopback: expose publicly only through a TLS reverse proxy.
+    # Loopback only; do not expose publicly without a hardened TLS gateway.
     ports:
       - "127.0.0.1:8000:8000"
     environment:
-      PODOLSKY_MODEL_ID: Qwen/Qwen2.5-0.5B-Instruct
+      PODOLSKY_CHECKPOINT: /app/artifacts/podolsky-scratch.pt
       PODOLSKY_API_TOKEN: ${PODOLSKY_API_TOKEN:?Set PODOLSKY_API_TOKEN in the server environment}
-      PODOLSKY_MAX_NEW_TOKENS: "512"
+      PODOLSKY_MAX_NEW_TOKENS: "128"
       PODOLSKY_CORS_ORIGINS: ""
     volumes:
-      - podolsky-model-cache:/models
+      - ./artifacts:/app/artifacts:ro
     deploy:
       resources:
         limits:
           memory: 6G
-
-volumes:
-  podolsky-model-cache:
