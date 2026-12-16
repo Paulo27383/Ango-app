@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 // Flutter 3.50 marks the umbrella Material library as deprecated during its package migration.
 // Keep the stable Material widgets until the replacement package is available to this app.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -16,6 +18,7 @@ import 'core/assistant/assistant_request.dart';
 import 'core/memory/conversation_store.dart';
 import 'core/network/network_access.dart';
 import 'core/osint/public_osint_lookup_service.dart';
+import 'core/osint/image_metadata_service.dart';
 import 'core/web/duckduckgo_search_service.dart';
 
 void main() {
@@ -69,6 +72,9 @@ class _AssistantHomePageState extends State<AssistantHomePage>
   late final AssistantEngine _engine;
   late final CloudflareAssistantService _cloudService;
   late final PublicOsintLookupService _osintService;
+  final ImagePicker _imagePicker = ImagePicker();
+  final ImageMetadataService _imageMetadataService = ImageMetadataService();
+  XFile? _selectedImage;
 
   final ConversationStore _memory = ConversationStore();
   final AndroidAgentService _agent = AndroidAgentService();
@@ -201,7 +207,12 @@ class _AssistantHomePageState extends State<AssistantHomePage>
 
   Future<void> _sendText() async {
     final message = _messageController.text.trim();
-    if (message.isEmpty || _busy) return;
+    final image = _selectedImage;
+    if ((message.isEmpty && image == null) || _busy) return;
+    if (image != null) {
+      await _sendImage(image, message);
+      return;
+    }
     FocusScope.of(context).unfocus();
     _messageController.clear();
 
@@ -425,6 +436,143 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         _state = AssistantState.idle;
         _busy = false;
       });
+    }
+  }
+
+
+  Future<void> _pickImage() async {
+    if (_busy) return;
+    try {
+      final image = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 78,
+      );
+      if (image == null || !mounted) return;
+      final mimeType = _imageMimeType(image);
+      if (!{'image/jpeg', 'image/png', 'image/webp'}.contains(mimeType)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Formato não suportado. Escolhe uma imagem JPEG, PNG ou WebP.')),
+        );
+        return;
+      }
+      final size = await image.length();
+      if (size > 3800000) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('A imagem excede 3,8 MB. Escolhe uma versão mais pequena para poupar dados móveis.')),
+        );
+        return;
+      }
+      setState(() => _selectedImage = image);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Não foi possível selecionar a imagem: ' + error.toString())),
+        );
+      }
+    }
+  }
+
+  String _imageMimeType(XFile image) {
+    final declared = image.mimeType?.toLowerCase();
+    if (declared == 'image/jpeg' || declared == 'image/png' || declared == 'image/webp') {
+      return declared!;
+    }
+    final extension = image.name.split('.').last.toLowerCase();
+    return switch (extension) {
+      'jpg' || 'jpeg' => 'image/jpeg',
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      _ => 'application/octet-stream',
+    };
+  }
+
+  Future<bool> _confirmImageUpload() async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Enviar fotografia para análise?'),
+            content: const Text(
+              'A imagem será enviada pela Internet para o Cloudflare Workers AI. '
+              'Isto consome dados móveis ou Wi-Fi. Os metadados EXIF, incluindo '
+              'eventuais coordenadas GPS, serão lidos apenas neste telefone e não '
+              'serão enviados. A análise visual não faz reconhecimento facial nem '
+              'confirma onde a imagem foi publicada.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Enviar e analisar'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Future<void> _sendImage(XFile image, String requestText) async {
+    final prompt = requestText.isEmpty
+        ? 'Analisa esta fotografia: descreve os elementos visíveis, o cenário, objetos, texto legível e pistas visuais úteis. Separa observações de hipóteses e indica incertezas.'
+        : requestText;
+    final confirmed = await _confirmImageUpload();
+    if (!confirmed || !mounted) return;
+
+    setState(() {
+      _busy = true;
+      _state = AssistantState.thinking;
+      _selectedImage = null;
+    });
+    FocusScope.of(context).unfocus();
+    _messageController.clear();
+
+    await _saveMessage(
+      ConversationMessage(
+        role: 'user',
+        content: '📷 Imagem enviada: ' + image.name + '\nPedido: ' + prompt,
+        createdAt: DateTime.now(),
+      ),
+    );
+
+    try {
+      final bytes = await image.readAsBytes();
+      final metadata = await _imageMetadataService.extractLocalReport(bytes);
+      final visualPrompt = 'Pedido do utilizador: ' + prompt + '\n\n'
+          'Analisa apenas o conteúdo visual fornecido. Descreve o que é observável, '
+          'transcreve texto legível e separa factos visuais de hipóteses. '
+          'Não identifiques pessoas, não infiras atributos sensíveis e não inventes '
+          'localizações, datas, autoria ou origem. Não afirmes ter feito pesquisa reversa.';
+      final result = await _cloudService.analyzeImage(
+        imageBytes: bytes,
+        mimeType: _imageMimeType(image),
+        prompt: visualPrompt,
+      );
+      final combined = result.text + '\n\n' + metadata + '\n\n'
+          'Nota: esta análise visual não pesquisou cópias da imagem na Internet '
+          'nem confirma onde foi publicada.';
+      await _saveMessage(
+        ConversationMessage(
+          role: 'assistant',
+          content: combined,
+          createdAt: DateTime.now(),
+        ),
+      );
+      if (mounted) setState(() => _state = AssistantState.idle);
+    } catch (error) {
+      await _saveMessage(
+        ConversationMessage(
+          role: 'assistant',
+          content: 'Não foi possível analisar a imagem: ' + error.toString(),
+          createdAt: DateTime.now(),
+        ),
+      );
+      if (mounted) setState(() => _state = AssistantState.idle);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -810,46 +958,97 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                 else
                   const Spacer(),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
-                  child: Row(
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      IconButton.filledTonal(
-                        tooltip: _speech.isListening ? 'Parar de ouvir' : 'Falar',
-                        onPressed: _busy ? null : _toggleListening,
-                        icon: Icon(
-                          _speech.isListening
-                              ? Icons.mic_rounded
-                              : Icons.mic_none_rounded,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: _messageController,
-                          textInputAction: TextInputAction.send,
-                          minLines: 1,
-                          maxLines: 4,
-                          onSubmitted: (_) => _sendText(),
-                          decoration: InputDecoration(
-                            hintText: 'Escreve ou fala uma mensagem…',
-                            filled: true,
-                            fillColor: const Color(0xFF111B2A),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 14,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(28),
-                              borderSide: BorderSide.none,
-                            ),
+                      if (_selectedImage != null)
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(9),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF111B2A),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0x554F7799)),
+                          ),
+                          child: Row(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(9),
+                                child: Image.file(
+                                  File(_selectedImage!.path),
+                                  width: 58,
+                                  height: 58,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _selectedImage!.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 13),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Remover imagem',
+                                onPressed: _busy
+                                    ? null
+                                    : () => setState(() => _selectedImage = null),
+                                icon: const Icon(Icons.close_rounded),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        tooltip: 'Enviar',
-                        onPressed: _busy ? null : _sendText,
-                        icon: const Icon(Icons.arrow_upward_rounded),
+                      Row(
+                        children: [
+                          IconButton.filledTonal(
+                            tooltip: _speech.isListening ? 'Parar de ouvir' : 'Falar',
+                            onPressed: _busy ? null : _toggleListening,
+                            icon: Icon(
+                              _speech.isListening
+                                  ? Icons.mic_rounded
+                                  : Icons.mic_none_rounded,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          IconButton(
+                            tooltip: 'Anexar fotografia',
+                            onPressed: _busy ? null : _pickImage,
+                            icon: const Icon(Icons.attach_file_rounded),
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: TextField(
+                              controller: _messageController,
+                              textInputAction: TextInputAction.send,
+                              minLines: 1,
+                              maxLines: 4,
+                              onSubmitted: (_) => _sendText(),
+                              decoration: InputDecoration(
+                                hintText: 'Escreve ou fala uma mensagem…',
+                                filled: true,
+                                fillColor: const Color(0xFF111B2A),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 14,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(28),
+                                  borderSide: BorderSide.none,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          IconButton(
+                            tooltip: 'Enviar',
+                            onPressed: _busy ? null : _sendText,
+                            icon: const Icon(Icons.arrow_upward_rounded),
+                          ),
+                        ],
                       ),
                     ],
                   ),
