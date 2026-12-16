@@ -4,7 +4,8 @@
 O núcleo é uma rede experimental inicializada aleatoriamente. Não existe ainda corpus de treino, checkpoint treinado ou serviço de inferência publicado. Esta fase não ativa serviços pagos.
 
 ## Melhorias desta fase
-- Separação sequencial do corpus em treino e validação.
+- Separação por exemplo completo entre treino e validação, evitando colocar partes da mesma conversa nos dois conjuntos.
+- Perda aplicada apenas aos tokens de resposta do assistente; as mensagens do utilizador servem como contexto.
 - Medição periódica de perda de treino e validação.
 - Conjunto inicial de avaliação em português de Angola.
 - Gerador de relatórios com respostas para revisão humana.
@@ -18,7 +19,7 @@ python -m pip install -r requirements.txt
 python train_from_scratch.py --dataset caminho/approved.jsonl --output artifacts/podolsky-scratch.pt --steps 1000 --device auto
 ```
 
-A divisão de validação é separada por sequência de bytes. É uma primeira aproximação; no futuro, a divisão deve ocorrer por documento/fonte para reduzir contaminação entre conjuntos. Perda baixa não garante respostas corretas nem raciocínio.
+A divisão é feita por conversa completa, antes da codificação, para evitar que a mesma conversa apareça nos dois conjuntos. A perda supervisiona apenas os tokens das respostas do assistente. Cada conjunto precisa de texto suficiente para formar janelas de 256 bytes. A divisão por origem/documento ainda será necessária para reduzir contaminação quando existirem várias conversas da mesma fonte. Perda baixa não garante respostas corretas nem raciocínio.
 
 ## Gerar avaliação
 ```bash
