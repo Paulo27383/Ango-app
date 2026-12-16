@@ -75,6 +75,7 @@ void main() {
     expect(reply.text, 'Resumo fundamentado nos resultados.');
     expect(reply.sources, [source]);
     expect(remote.receivedPrompt, contains('Resultado 1'));
+    expect(remote.receivedHistory, isEmpty);
     expect(web.receivedPrompt, 'Quais são as notícias de hoje?');
     expect(web.receivedHistory, isEmpty);
   });
