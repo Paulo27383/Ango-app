@@ -82,7 +82,7 @@ class AssistantEngine {
         history: request.history,
       );
       return AssistantReply(text: synthesis.text, sources: webReply.sources);
-    } catch (webError) {
+    } catch (_) {
       try {
         final fallback = await localService.answer(
           plan.query,
