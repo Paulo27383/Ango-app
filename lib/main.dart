@@ -12,6 +12,7 @@ import 'core/agent/android_agent_service.dart';
 import 'core/ai/local_llama_service.dart';
 import 'core/ai/local_model_installer.dart';
 import 'core/assistant/assistant_engine.dart';
+import 'core/ai/cloudflare_assistant_service.dart';
 import 'core/assistant/assistant_request.dart';
 import 'core/memory/conversation_store.dart';
 import 'core/network/network_access.dart';
@@ -67,6 +68,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
   late final LocalLlamaService _localService;
   late final DuckDuckGoSearchService _webService;
   late final AssistantEngine _engine;
+  late final CloudflareAssistantService _cloudService;
 
   final ConversationStore _memory = ConversationStore();
   final AndroidAgentService _agent = AndroidAgentService();
@@ -93,14 +95,16 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     _installer = LocalModelInstaller();
     _localService = LocalLlamaService();
     _webService = DuckDuckGoSearchService();
+    _cloudService = CloudflareAssistantService();
     _engine = AssistantEngine(
       router: const AssistantRequestRouter(),
       localService: _localService,
       webService: _webService,
+      cloudService: _cloudService,
     );
     if (widget.initializeDeviceServices) {
       unawaited(_loadHistory());
-      unawaited(_checkLocalModel());
+// Cloud-only mode: no local model is loaded or downloaded.
     } else {
       _modelStatus = 'Serviços do dispositivo desativados no teste';
     }
@@ -170,6 +174,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     _messageController.dispose();
     _installer.dispose();
     _webService.dispose();
+    _cloudService.dispose();
     unawaited(_localService.unload());
     if (widget.initializeDeviceServices) {
       if (_speechReady) unawaited(_speech.stop());
@@ -594,6 +599,53 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     if (mounted) setState(() => _messages = []);
   }
 
+  Future<void> _configureCloudToken() async {
+    final controller = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Acesso ao cérebro na nuvem'),
+        content: TextField(
+          controller: controller,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: const InputDecoration(
+            labelText: 'Token PODOLSKY',
+            hintText: 'Cola o token criado no Cloudflare',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Guardar com segurança'),
+          ),
+        ],
+      ),
+    );
+    if (saved == true) {
+      try {
+        await _cloudService.saveToken(controller.text);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Token guardado no armazenamento protegido do Android.')),
+          );
+        }
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Não foi possível guardar o token: $error')),
+          );
+        }
+      }
+    }
+    controller.dispose();
+  }
+
   void _showSettings() {
     showModalBottomSheet<void>(
       context: context,
@@ -620,13 +672,12 @@ class _AssistantHomePageState extends State<AssistantHomePage>
               const SizedBox(height: 14),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.download_rounded),
-                title: Text(_modelReady ? 'Modelo instalado' : 'Instalar modelo local'),
-                subtitle: const Text('SmolLM2 360M Instruct · cerca de 219 MB'),
-                enabled: !_busy && !_modelReady,
+                leading: const Icon(Icons.cloud_outlined),
+                title: const Text('Configurar cérebro na nuvem'),
+                subtitle: const Text('Guardar token de acesso protegido no Android'),
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  _installModel();
+                  _configureCloudToken();
                 },
               ),
               ListTile(
@@ -640,6 +691,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                 },
               ),
               const Text(
+                'A PODOLSKY usa o cérebro na nuvem. As mensagens são enviadas ao Cloudflare AI. ' 
                 'O reconhecimento de voz usa o serviço do Android e pode enviar áudio '
                 'para reconhecimento online, consumindo dados móveis. A síntese de voz '
                 'depende da voz instalada e pode funcionar offline ou online.',
