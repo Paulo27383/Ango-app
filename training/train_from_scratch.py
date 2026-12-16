@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Train PODOLSKY's byte-level decoder from random initialization with a held-out split."""
+"""Train PODOLSKY's byte-level decoder from random initialization with assistant-only loss."""
 
 import argparse
 import hashlib
@@ -15,8 +15,8 @@ sys.path.insert(0, str(ROOT / "server"))
 from app.brain import BrainConfig, ByteTokenizer, PodolskyDecoder  # noqa: E402
 
 
-def load_corpus(path: Path) -> tuple[str, int, str]:
-    accepted: list[str] = []
+def load_corpus(path: Path) -> tuple[list[list[dict]], int, str]:
+    accepted: list[list[dict]] = []
     digest = hashlib.sha256()
     for line_number, raw_line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if not raw_line.strip():
@@ -25,11 +25,10 @@ def load_corpus(path: Path) -> tuple[str, int, str]:
         try:
             row = json.loads(raw_line)
         except json.JSONDecodeError as error:
-            raise ValueError(f"Invalid JSON on line {line_number}: {error}") from error
+            raise ValueError(f"Invalid JSON on line {line_number}.") from error
         if not isinstance(row, dict):
             raise ValueError(f"Line {line_number} must be a JSON object.")
-        metadata = row.get("metadata")
-        messages = row.get("messages")
+        metadata, messages = row.get("metadata"), row.get("messages")
         if not isinstance(metadata, dict) or not isinstance(messages, list):
             raise ValueError(f"Line {line_number} has invalid metadata or messages.")
         if metadata.get("review_status") != "approved" or metadata.get("consent") is not True:
@@ -40,36 +39,75 @@ def load_corpus(path: Path) -> tuple[str, int, str]:
             raise ValueError(f"Line {line_number} is missing language.")
         if len(messages) < 2 or not isinstance(messages[-1], dict) or messages[-1].get("role") != "assistant":
             raise ValueError(f"Line {line_number} must end with an assistant message.")
-        parts = []
+        clean_messages = []
         for message in messages:
             if not isinstance(message, dict):
                 raise ValueError(f"Line {line_number} contains an invalid message.")
-            role, content = message.get("role"), message.get("content")
-            if role not in {"system", "user", "assistant"} or not isinstance(content, str) or not content.strip():
+            role, text = message.get("role"), message.get("content")
+            if role not in {"system", "user", "assistant"} or not isinstance(text, str) or not text.strip():
                 raise ValueError(f"Line {line_number} contains an invalid message.")
-            parts.append(f"{role.upper()}: {content.strip()}\n")
-        accepted.append("".join(parts))
+            clean_messages.append({"role": role, "content": text.strip()})
+        accepted.append(clean_messages)
     if len(accepted) < 10:
         raise ValueError(f"At least 10 approved examples are required; found {len(accepted)}.")
-    return "\n".join(accepted), len(accepted), digest.hexdigest()
+    return accepted, len(accepted), digest.hexdigest()
 
 
-def sample_batch(tokens: torch.Tensor, max_start: int, batch_size: int, context: int, device: str):
-    starts = torch.randint(0, max_start + 1, (batch_size,))
-    x = torch.stack([tokens[int(i):int(i) + context] for i in starts]).to(device)
-    y = torch.stack([tokens[int(i) + 1:int(i) + context + 1] for i in starts]).to(device)
-    return x, y
+def encode_examples(examples: list[list[dict]], tokenizer: ByteTokenizer):
+    """Return input token IDs and next-token labels; loss is applied only to assistant text."""
+    all_ids: list[int] = []
+    all_labels: list[int] = []
+    for messages in examples:
+        all_ids.append(tokenizer.BOS_ID)
+        all_labels.append(-100)
+        for message in messages:
+            role_prefix = tokenizer.encode(f"{message['role'].upper()}: ")
+            content = tokenizer.encode(message["content"] + "\n")
+            all_ids.extend(role_prefix)
+            all_labels.extend([-100] * len(role_prefix))
+            all_ids.extend(content)
+            if message["role"] == "assistant":
+                all_labels.extend(content)
+            else:
+                all_labels.extend([-100] * len(content))
+        all_ids.append(tokenizer.EOS_ID)
+        all_labels.append(tokenizer.EOS_ID)
+        # Keep a newline separator between examples, excluded from the target loss.
+        all_ids.extend(tokenizer.encode("\n"))
+        all_labels.extend([-100] * len(tokenizer.encode("\n")))
+    return torch.tensor(all_ids, dtype=torch.long), torch.tensor(all_labels, dtype=torch.long)
+
+
+def eligible_window_starts(labels: torch.Tensor, context: int) -> torch.Tensor:
+    """Only sample windows containing at least one supervised assistant target."""
+    max_start = len(labels) - context - 1
+    if max_start < 0:
+        return torch.empty(0, dtype=torch.long)
+    starts = [
+        start for start in range(max_start + 1)
+        if bool((labels[start + 1:start + context + 1] != -100).any())
+    ]
+    return torch.tensor(starts, dtype=torch.long)
+
+
+def sample_batch(tokens, labels, valid_starts, batch_size, context, device):
+    choices = torch.randint(0, len(valid_starts), (batch_size,))
+    starts = valid_starts[choices]
+    batch_x = torch.stack([tokens[int(i):int(i) + context] for i in starts]).to(device)
+    batch_y = torch.stack([labels[int(i) + 1:int(i) + context + 1] for i in starts]).to(device)
+    return batch_x, batch_y
 
 
 @torch.inference_mode()
-def estimate_loss(model, train_tokens, validation_tokens, config, batch_size, batches, device):
+def estimate_loss(model, train_data, validation_data, config, batch_size, batches, device):
     model.eval()
     results = {}
-    for name, tokens in (("train", train_tokens), ("validation", validation_tokens)):
-        max_start = len(tokens) - config.max_seq_len - 1
+    for name, (tokens, labels, valid_starts) in (
+        ("train", train_data), ("validation", validation_data)
+    ):
         losses = []
         for _ in range(batches):
-            x, y = sample_batch(tokens, max_start, batch_size, config.max_seq_len, device)
+            x, y = sample_batch(tokens, labels, valid_starts, batch_size, config.max_seq_len, device)
             _, loss = model(x, y)
             losses.append(float(loss.item()))
         results[name] = sum(losses) / len(losses)
@@ -105,35 +143,44 @@ def main() -> None:
     if device == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("CUDA was requested but is unavailable.")
 
-    corpus, example_count, dataset_sha256 = load_corpus(args.dataset)
+    examples, example_count, dataset_sha256 = load_corpus(args.dataset)
+    shuffled = list(examples)
+    random.shuffle(shuffled)
+    validation_count = max(1, int(len(shuffled) * args.validation_fraction))
+    validation_examples = shuffled[:validation_count]
+    training_examples = shuffled[validation_count:]
     tokenizer = ByteTokenizer()
     config = BrainConfig()
-    tokens = torch.tensor(tokenizer.encode(corpus, add_bos=True, add_eos=True), dtype=torch.long)
-    split = int(len(tokens) * (1.0 - args.validation_fraction))
-    train_tokens, validation_tokens = tokens[:split], tokens[split:]
-    minimum_window = config.max_seq_len + 2
-    if len(train_tokens) < minimum_window or len(validation_tokens) < minimum_window:
-        raise ValueError("Dataset is too short for independent training and validation windows.")
+    train_ids, train_labels = encode_examples(training_examples, tokenizer)
+    validation_ids, validation_labels = encode_examples(validation_examples, tokenizer)
+    train_starts = eligible_window_starts(train_labels, config.max_seq_len)
+    validation_starts = eligible_window_starts(validation_labels, config.max_seq_len)
+    if len(train_starts) == 0 or len(validation_starts) == 0:
+        raise ValueError(
+            "Training and validation examples must each contain enough assistant text "
+            "for at least one context window. Add more reviewed examples."
+        )
+    train_data = (train_ids, train_labels, train_starts)
+    validation_data = (validation_ids, validation_labels, validation_starts)
 
     model = PodolskyDecoder(config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=0.1)
-    train_max_start = len(train_tokens) - config.max_seq_len - 1
     history = []
-
     model.train()
     for step in range(1, args.steps + 1):
         batch_x, batch_y = sample_batch(
-            train_tokens, train_max_start, args.batch_size, config.max_seq_len, device
+            train_ids, train_labels, train_starts, args.batch_size, config.max_seq_len, device
         )
         optimizer.zero_grad(set_to_none=True)
         _, loss = model(batch_x, batch_y)
-        assert loss is not None
+        if loss is None or not torch.isfinite(loss):
+            raise RuntimeError("Training loss is not finite; stopping safely.")
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
         if step == 1 or step % args.eval_interval == 0 or step == args.steps:
             metrics = estimate_loss(
-                model, train_tokens, validation_tokens, config,
+                model, train_data, validation_data, config,
                 args.batch_size, args.eval_batches, device
             )
             metrics["step"] = step
@@ -154,17 +201,20 @@ def main() -> None:
                 "initialization": "random",
                 "pretrained_weights": False,
                 "training_examples": example_count,
+                "training_examples_used": len(training_examples),
+                "validation_examples": len(validation_examples),
                 "dataset_sha256": dataset_sha256,
                 "seed": args.seed,
                 "steps": args.steps,
                 "validation_fraction": args.validation_fraction,
+                "loss_scope": "assistant-target-tokens-only",
                 "metrics": history,
             },
         },
         args.output,
     )
     print(f"checkpoint={args.output}")
-    print("Nota: métricas de perda não provam capacidade de conversa; é necessária avaliação independente.")
+    print("Nota: perda menor não prova capacidade conversacional; é necessária avaliação independente.")
 
 
 if __name__ == "__main__":
