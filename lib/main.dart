@@ -8,8 +8,6 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:url_launcher/url_launcher.dart';
 
-import 'features/navigation/podolsky_shell.dart';
-
 import 'core/agent/android_agent_service.dart';
 import 'core/ai/local_llama_service.dart';
 import 'core/assistant/assistant_engine.dart';
@@ -42,7 +40,7 @@ class PodolskyApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const PodolskyShell(),
+      home: const AssistantHomePage(),
     );
   }
 }
