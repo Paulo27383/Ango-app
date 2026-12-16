@@ -108,6 +108,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     );
     if (widget.initializeDeviceServices) {
       unawaited(_loadHistory());
+      unawaited(_recoverLostImage());
 // Cloud-only mode: no local model is loaded or downloaded.
     } else {
       _modelStatus = 'Serviços do dispositivo desativados no teste';
@@ -275,7 +276,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       await _saveMessage(
         ConversationMessage(
           role: 'assistant',
-          content: 'A análise visual e a pesquisa reversa de imagens ainda não estão ligadas nesta versão. Não vou fingir que analisei a fotografia. O módulo de envio de imagens, EXIF e pesquisa de aparições públicas continua por integrar.',
+          content: 'Para analisar uma fotografia, anexa-a pelo ícone de clipe junto ao campo de mensagem. A análise visual é feita na nuvem após a tua confirmação; os metadados EXIF são lidos apenas neste telefone. A pesquisa reversa para encontrar cópias publicadas online ainda não está integrada.',
           createdAt: DateTime.now(),
         ),
       );
@@ -439,6 +440,31 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     }
   }
 
+
+
+  Future<void> _recoverLostImage() async {
+    try {
+      final response = await _imagePicker.retrieveLostData();
+      if (response.isEmpty || !mounted) return;
+      final files = response.files;
+      if (files != null && files.isNotEmpty) {
+        final image = files.first;
+        final mimeType = _imageMimeType(image);
+        final size = await image.length();
+        if (size <= 3800000 &&
+            {'image/jpeg', 'image/png', 'image/webp'}.contains(mimeType) &&
+            mounted) {
+          setState(() => _selectedImage = image);
+        }
+      } else if (response.exception != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Não foi possível recuperar a fotografia: ' + response.exception.toString())),
+        );
+      }
+    } catch (_) {
+      // Recovery is best-effort; normal chat remains available.
+    }
+  }
 
   Future<void> _pickImage() async {
     if (_busy) return;
