@@ -66,3 +66,11 @@ Ligações entre achados são hipóteses até existir evidência corroborante. U
 
 ## Estado real
 Este documento define a arquitetura e os limites. Ainda não existem conectores OSINT implementados, serviço de pesquisa reversa configurado, análise de imagem no backend ou cruzamento automático em produção. Cada integração deverá ser implementada e testada individualmente.
+
+
+## Estado de implementação (16-12-2026)
+A primeira camada executável está na app Flutter:
+- `lib/core/osint/osint_query_planner.dart` prepara pesquisas públicas para nomes de utilizador, domínios e descrições visuais.
+- `lib/core/osint/osint_investigation_service.dart` executa as pesquisas sequencialmente através do serviço Web e devolve as fontes à conversa.
+- Formatos reconhecidos: `OSINT utilizador: nome`, `OSINT domínio: exemplo.ao`, `OSINT imagem: descrição`.
+- Isto ainda não é uma plataforma OSINT completa. A pesquisa por descrição não é pesquisa reversa de imagem; carregamento de fotografia, EXIF, comparação visual e conectores sociais oficiais ainda não estão implementados.
