@@ -156,6 +156,7 @@ class PublicOsintLookupService {
       headers: const {'accept': 'application/rdap+json, application/json'},
     ).timeout(const Duration(seconds: 15));
 
+    final sources = <Uri>[uri];
     final lines = <String>[
       'Relatório OSINT público — IP: ${address.address}',
       'Consulta RDAP da rede publicamente registada.',
