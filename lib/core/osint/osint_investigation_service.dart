@@ -60,4 +60,6 @@ class OsintInvestigationService {
       sources: sources.toList(growable: false),
     );
   }
+
+  void dispose() => _technical.dispose();
 }
