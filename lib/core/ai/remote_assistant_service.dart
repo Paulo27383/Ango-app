@@ -29,7 +29,7 @@ class RemoteAssistantService implements AssistantProviderService {
   }) async {
     if (!isReady) {
       throw StateError(
-        'O motor de IA da PODOLSKY ainda não está configurado. '
+        'O motor PODOLSKY requer URL do servidor e token de acesso configurados.'
         'É necessário ligar um servidor de inferência compatível.',
       );
     }
