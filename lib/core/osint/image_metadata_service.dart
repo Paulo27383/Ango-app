@@ -1,10 +1,40 @@
 import 'dart:typed_data';
 
 import 'package:exif/exif.dart';
+import 'package:image/image.dart' as img;
 
 /// Reads useful camera/date/location metadata locally. The returned values are
 /// never uploaded by this service.
 class ImageMetadataService {
+
+  /// Re-encodes pixels into a fresh JPEG so EXIF, GPS, IPTC and XMP metadata
+  /// from the original file are not carried into the cloud upload.
+  Uint8List sanitizeForCloudUpload(Uint8List bytes) {
+    final decoded = img.decodeImage(bytes);
+    if (decoded == null) {
+      throw FormatException('Não foi possível descodificar esta imagem.');
+    }
+    if (decoded.width <= 0 ||
+        decoded.height <= 0 ||
+        decoded.width * decoded.height > 16000000) {
+      throw FormatException('A imagem tem dimensões fora do limite seguro.');
+    }
+
+    final oriented = img.bakeOrientation(decoded);
+    final resized = oriented.width > 1600 || oriented.height > 1600
+        ? img.copyResize(
+            oriented,
+            width: oriented.width >= oriented.height ? 1600 : null,
+            height: oriented.height > oriented.width ? 1600 : null,
+          )
+        : oriented;
+
+    final cleanPixels = img.Image(width: resized.width, height: resized.height);
+    img.fill(cleanPixels, color: img.ColorRgb8(255, 255, 255));
+    img.compositeImage(cleanPixels, resized);
+    return img.encodeJpg(cleanPixels, quality: 84);
+  }
+
   Future<String> extractLocalReport(Uint8List bytes) async {
     try {
       final tags = await readExifFromBytes(bytes);
