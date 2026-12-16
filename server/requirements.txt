@@ -1,0 +1,5 @@
+fastapi==0.115.12
+uvicorn[standard]==0.34.2
+transformers==4.51.3
+accelerate==1.6.0
+safetensors==0.5.3
