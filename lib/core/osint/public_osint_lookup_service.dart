@@ -15,7 +15,7 @@ class PublicOsintLookupService {
 
   Future<AssistantReply> lookupDomain(String input) async {
     final domain = _normalizeDomain(input);
-    final dnsTypes = const ['A', 'AAAA', 'MX', 'NS'];
+    final dnsTypes = const ['A', 'AAAA', 'CNAME', 'MX', 'NS', 'TXT', 'CAA'];
     final dnsReplies = await Future.wait(
       dnsTypes.map((type) => _lookupDns(domain, type)),
     );
@@ -81,8 +81,51 @@ class PublicOsintLookupService {
       lines.add('Dados RDAP indisponíveis (HTTP ${rdapResponse.statusCode}).');
     }
 
+    // Certificate Transparency: public certificate issuance records.
+    final ctUri = Uri.https('crt.sh', '/', {'q': '%.$domain', 'output': 'json'});
+    sources.add(ctUri);
     lines.add('');
-    lines.add('Limites: DNS e RDAP mostram dados técnicos públicos. Não revelam quem controla realmente o domínio nem identificam uma pessoa.');
+    lines.add('Certificados públicos (Certificate Transparency):');
+    try {
+      final ctResponse = await _client.get(
+        ctUri,
+        headers: const {'accept': 'application/json'},
+      ).timeout(const Duration(seconds: 15));
+      if (ctResponse.statusCode == 200) {
+        final decoded = jsonDecode(ctResponse.body);
+        if (decoded is List) {
+          final seen = <String>{};
+          var count = 0;
+          for (final item in decoded.whereType<Map<String, dynamic>>()) {
+            final commonName = item['common_name'];
+            final names = item['name_value'];
+            final issuer = item['issuer_name'];
+            final notBefore = item['not_before'];
+            final notAfter = item['not_after'];
+            final label = (commonName is String && commonName.isNotEmpty)
+                ? commonName
+                : (names is String ? names.split('\\n').first : '');
+            if (label.isEmpty || !seen.add(label) || count >= 8) continue;
+            lines.add('  $label'
+                '${issuer is String ? '\\n    Emissor: ${issuer.split(',').first}' : ''}'
+                '${notBefore is String ? '\\n    Desde: $notBefore' : ''}'
+                '${notAfter is String ? '\\n    Até: $notAfter' : ''}');
+            count++;
+          }
+          if (count == 0) lines.add('  Sem certificados devolvidos nesta consulta.');
+        } else {
+          lines.add('  Resposta de transparência inválida.');
+        }
+      } else {
+        lines.add('  Fonte de certificados indisponível (HTTP ${ctResponse.statusCode}).');
+      }
+    } catch (_) {
+      lines.add('  Consulta de certificados temporariamente indisponível.');
+    }
+
+    lines.add(''); 
+    lines.add('Limites: DNS, RDAP e Certificate Transparency mostram dados técnicos públicos. Um certificado emitido não prova que o domínio está ativo, é seguro ou pertence a uma pessoa específica.');
+
     return AssistantReply(text: lines.join('\n'), sources: sources);
   }
 
