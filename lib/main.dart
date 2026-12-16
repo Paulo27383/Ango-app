@@ -142,6 +142,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     _controller.dispose();
     _messageController.dispose();
     _webService.dispose();
+    _osintService.dispose();
     _remoteService.dispose();
     if (widget.initializeDeviceServices) {
       if (_speechReady) unawaited(_speech.stop());
