@@ -13,6 +13,7 @@ import torch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "server"))
 from app.brain import BrainConfig, ByteTokenizer, PodolskyDecoder  # noqa: E402
+from privacy_scan import assert_no_sensitive_markers  # noqa: E402
 
 
 def load_corpus(path: Path) -> tuple[list[list[dict]], int, str]:
@@ -50,6 +51,7 @@ def load_corpus(path: Path) -> tuple[list[list[dict]], int, str]:
             role, text = message.get("role"), message.get("content")
             if role not in {"system", "user", "assistant"} or not isinstance(text, str) or not text.strip():
                 raise ValueError(f"Line {line_number} contains an invalid message.")
+            assert_no_sensitive_markers(text, context=f"line {line_number} message")
             clean_messages.append({"role": role, "content": text.strip()})
         accepted.append(clean_messages)
     if len(accepted) < 10:
