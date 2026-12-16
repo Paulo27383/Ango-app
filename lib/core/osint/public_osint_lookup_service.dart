@@ -19,6 +19,7 @@ class PublicOsintLookupService {
     final dnsReplies = await Future.wait(
       dnsTypes.map((type) => _lookupDns(domain, type)),
     );
+    final dmarcReply = await _lookupDns('_dmarc.$domain', 'TXT');
 
     final rdapUri = Uri.https('rdap.org', '/domain/$domain');
     final rdapResponse = await _client.get(
@@ -46,6 +47,20 @@ class PublicOsintLookupService {
         }
       }
     }
+
+    sources.add(dmarcReply.source);
+    lines.add('');
+    lines.add('Política DMARC (_dmarc.$domain):');
+    if (dmarcReply.records.isEmpty) {
+      lines.add('  Nenhum registo DMARC foi devolvido.');
+    } else {
+      for (final record in dmarcReply.records) {
+        lines.add('  ${record.value}');
+      }
+    }
+    final rootTxt = dnsReplies[dnsTypes.indexOf('TXT')].records;
+    final spf = rootTxt.where((record) => record.value.toLowerCase().contains('v=spf1'));
+    lines.add('SPF: ${spf.isEmpty ? 'Nenhum registo SPF encontrado na raiz.' : spf.map((r) => r.value).join(' | ')}');
 
     sources.add(rdapUri);
     lines.add('');
@@ -155,6 +170,33 @@ class PublicOsintLookupService {
       }
     } else {
       lines.add('Dados RDAP indisponíveis (HTTP ${response.statusCode}).');
+    }
+    final networkUri = Uri.https('stat.ripe.net', '/data/network-info/data.json', {
+      'resource': address.address,
+    });
+    try {
+      final networkResponse = await _client.get(
+        networkUri,
+        headers: const {'accept': 'application/json'},
+      ).timeout(const Duration(seconds: 15));
+      if (networkResponse.statusCode == 200) {
+        final root = jsonDecode(networkResponse.body);
+        if (root is Map<String, dynamic> && root['data'] is Map<String, dynamic>) {
+          final data = root['data'] as Map<String, dynamic>;
+          final prefix = data['prefix'];
+          final holder = data['holder'];
+          final asns = data['asns'];
+          lines.add('Rede/ASN (RIPEstat):');
+          if (prefix is String) lines.add('Prefixo: $prefix');
+          if (holder is String) lines.add('Operador registado: $holder');
+          if (asns is List && asns.isNotEmpty) {
+            lines.add('ASN: ${asns.whereType<num>().map((n) => 'AS${n.toInt()}').join(', ')}');
+          }
+          sources.add(networkUri);
+        }
+      }
+    } catch (_) {
+      lines.add('Dados de prefixo/ASN temporariamente indisponíveis.');
     }
     lines.add('A localização, quando indicada, refere-se ao registo da rede e não à localização física de uma pessoa.');
     return AssistantReply(text: lines.join('\n'), sources: [uri]);
