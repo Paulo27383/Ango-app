@@ -78,7 +78,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
 
   AssistantState _state = AssistantState.idle;
   List<ConversationMessage> _messages = [];
-  String _modelStatus = 'A verificar modelo local…';
+  String _modelStatus = 'Cérebro na nuvem: configura o token nas definições';
   bool _modelReady = false;
   bool _busy = false;
   bool _speechReady = false;
@@ -445,14 +445,10 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       }
     } catch (error) {
       final messageText = error.toString().contains('ligação à Internet')
-          ? 'Não existe ligação à Internet. Liga o Wi-Fi ou os dados móveis, '
-              'ou usa o modelo local para continuar offline.'
-          : _modelReady
-              ? 'Não consegui concluir a resposta. Verifica a ligação e tenta novamente.'
-              : 'O modelo local ainda não está instalado. Para usar a pesquisa '
-                  'na Internet, começa a mensagem com “pesquisa na internet”. '
-                  'Mensagens comuns não são enviadas online automaticamente.\n\n'
-                  'Detalhe: $error';
+          ? 'Não existe ligação à Internet. Liga o Wi-Fi ou os dados móveis e tenta novamente.'
+          : 'Não consegui obter resposta do cérebro na nuvem. Verifica o token, '
+              'a ligação à Internet e a quota gratuita. Não existe fallback pago.\n\n'
+              'Detalhe: $error';
       await _saveMessage(
         ConversationMessage(
           role: 'assistant',
@@ -691,7 +687,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                 },
               ),
               const Text(
-                'A PODOLSKY usa o cérebro na nuvem. As mensagens são enviadas ao Cloudflare AI. ' 
+                'A PODOLSKY usa o cérebro na nuvem. As mensagens são enviadas ao Cloudflare AI. '
                 'O reconhecimento de voz usa o serviço do Android e pode enviar áudio '
                 'para reconhecimento online, consumindo dados móveis. A síntese de voz '
                 'depende da voz instalada e pode funcionar offline ou online.',
