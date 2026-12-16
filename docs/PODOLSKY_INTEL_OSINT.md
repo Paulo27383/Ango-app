@@ -76,7 +76,7 @@ A implementação disponível na branch `feature/podolsky-own-model-foundation` 
 - Para IPs e domínios, consultas técnicas públicas RDAP; para domínios também DNS e certificados públicos.
 - Selecção de fotografia na galeria Android e leitura local de metadados EXIF JPEG comuns (fabricante, modelo, software, datas, orientação e GPS quando presentes). A leitura EXIF não envia a imagem.
 - Pesquisa reversa opcional via Google Cloud Vision Web Detection: após consentimento explícito em cada utilização, o cliente envia a imagem ao backend autenticado; o endpoint limita uploads a 8 MB, valida MIME/assinatura e devolve correspondências exactas/parciais, imagens semelhantes e páginas públicas. O backend não guarda o ficheiro em armazenamento persistente, embora o processamento multipart possa usar buffer temporário.
-- Testes automatizados para validação de utilizadores, IPs/domínios e leitura EXIF.
+- Testes automatizados para validação de utilizadores, IPs/domínios, leitura EXIF, assinatura/tamanho/MIME de imagens e validação de tokens Bearer.
 
 Ainda não está implementado:
 - APIs oficiais autenticadas para redes sociais.
@@ -88,4 +88,4 @@ Os resultados actuais dependem da indexação do motor de pesquisa, podem estar 
 
 
 ## Pesquisa reversa de imagem — configuração pendente
-O código cliente e o endpoint autenticado estão implementados, mas a integração só funcionará depois de activar a Cloud Vision API, configurar facturação e instalar a chave de conta de serviço no servidor. A chave nunca deve entrar no APK nem no Git. A app pede autorização antes de cada envio. O serviço externo recebe a imagem; a PODOLSKY não a grava em armazenamento persistente. A pesquisa devolve pistas e URLs, não identificação facial nem prova de identidade. O servidor actual ainda usa autenticação partilhada de teste; não publicar a app com esse token embutido.
+O código cliente e o endpoint autenticado estão implementados e a validação básica do upload/token tem testes automatizados. A integração só funcionará depois de activar a Cloud Vision API, configurar facturação e instalar a chave de conta de serviço no servidor. Os testes ainda não simulam toda a rota HTTP nem substituem uma verificação em ambiente publicado. A chave nunca deve entrar no APK nem no Git. A app pede autorização antes de cada envio. O serviço externo recebe a imagem; a PODOLSKY não a grava em armazenamento persistente. A pesquisa devolve pistas e URLs, não identificação facial nem prova de identidade. O servidor actual ainda usa autenticação partilhada de teste; não publicar a app com esse token embutido.
