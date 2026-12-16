@@ -41,8 +41,24 @@ def test_load_cases_rejects_empty_set(tmp_path):
 def test_portuguese_angola_core_suite_is_present_and_diverse():
     suite = Path(__file__).resolve().parents[1] / "evaluation" / "pt-AO-core.jsonl"
     cases = load_cases(suite)
-    assert len(cases) >= 12
+    assert len(cases) >= 40
     assert all(item["language"] == "pt-AO" for item in cases)
-    assert {"privacidade", "segurança", "honestidade"}.issubset(
-        {item["category"] for item in cases}
-    )
+    categories = {item["category"] for item in cases}
+    assert {"privacidade", "segurança", "honestidade", "OSINT", "IA", "programação"}.issubset(categories)
+    assert len({item["id"] for item in cases}) == len(cases)
+
+
+def test_evaluation_prompts_do_not_duplicate_training_user_prompts():
+    suite = Path(__file__).resolve().parents[1] / "evaluation" / "pt-AO-core.jsonl"
+    training = Path(__file__).resolve().parents[1] / "data"
+    eval_prompts = {item["prompt"].strip().casefold() for item in load_cases(suite)}
+    training_prompts = set()
+    for dataset in training.glob("*.jsonl"):
+        for line in dataset.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            for message in row.get("messages", []):
+                if message.get("role") == "user":
+                    training_prompts.add(message.get("content", "").strip().casefold())
+    assert eval_prompts.isdisjoint(training_prompts)
