@@ -102,8 +102,8 @@ def reverse_image_search(
     if len(content) > MAX_IMAGE_BYTES:
         raise HTTPException(status_code=413, detail="Image exceeds the 8 MB limit.")
     signatures = {
-        "image/jpeg": content.startswith(b"\\xff\\xd8\\xff"),
-        "image/png": content.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),
+        "image/jpeg": content.startswith(b"\xff\xd8\xff"),
+        "image/png": content.startswith(b"\x89PNG\r\n\\x1a\n"),
         "image/webp": len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP",
         "image/gif": content.startswith((b"GIF87a", b"GIF89a")),
     }
@@ -136,5 +136,5 @@ def reverse_image_search(
             {"description": item.description, "score": item.score}
             for item in detection.web_entities if item.description
         ],
-        "retention": "PODOLSKY does not persist the uploaded image; it is held in memory for this request.",
+        "retention": "PODOLSKY does not persist the uploaded image; multipart handling may temporarily buffer it until the request finishes.",
     }
