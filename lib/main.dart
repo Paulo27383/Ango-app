@@ -16,7 +16,7 @@ import 'core/assistant/assistant_request.dart';
 import 'core/memory/conversation_store.dart';
 import 'core/network/network_access.dart';
 import 'core/osint/osint_investigation_service.dart';
-import 'core/osint/osint_image_metadata_service.dart';
+import 'core/osint/osint_image_metadata_service.dart';\nimport 'core/osint/reverse_image_search_service.dart';
 import 'core/web/duckduckgo_search_service.dart';
 
 void main() {
@@ -67,7 +67,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
   late final AnimationController _controller;
   late final RemoteAssistantService _remoteService;
   late final DuckDuckGoSearchService _webService;
-  late final OsintInvestigationService _osintService;
+  late final OsintInvestigationService _osintService;\n  late final ReverseImageSearchService _reverseImageService;
   late final AssistantEngine _engine;
 
   final ConversationStore _memory = ConversationStore();
@@ -92,7 +92,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     )..repeat();
     _remoteService = RemoteAssistantService();
     _webService = DuckDuckGoSearchService();
-    _osintService = OsintInvestigationService(_webService);
+    _osintService = OsintInvestigationService(_webService);\n    _reverseImageService = ReverseImageSearchService();
     _engine = AssistantEngine(
       router: const AssistantRequestRouter(),
       remoteService: _remoteService,
@@ -145,7 +145,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     _controller.dispose();
     _messageController.dispose();
     _webService.dispose();
-    _osintService.dispose();
+    _osintService.dispose();\n    _reverseImageService.dispose();
     _remoteService.dispose();
     if (widget.initializeDeviceServices) {
       if (_speechReady) unawaited(_speech.stop());
@@ -226,6 +226,21 @@ class _AssistantHomePageState extends State<AssistantHomePage>
           createdAt: DateTime.now(),
         ),
       );
+      final consent = await _confirmReverseImageUpload();
+      if (consent && mounted) {
+        final reverseReport = await _reverseImageService.search(
+          imageBytes: bytes,
+          fileName: picked.name,
+          mimeType: picked.mimeType ?? _mimeTypeFromName(picked.name),
+        );
+        await _saveMessage(
+          ConversationMessage(
+            role: 'assistant',
+            content: reverseReport,
+            createdAt: DateTime.now(),
+          ),
+        );
+      }
     } catch (error) {
       await _saveMessage(
         ConversationMessage(
@@ -242,6 +257,41 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         });
       }
     }
+  }
+
+  String _mimeTypeFromName(String name) {
+    final extension = name.split('.').last.toLowerCase();
+    return switch (extension) {
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      'gif' => 'image/gif',
+      _ => 'image/jpeg',
+    };
+  }
+
+  Future<bool> _confirmReverseImageUpload() async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Pesquisar esta imagem na Internet?'),
+            content: const Text(
+              'Se continuares, a fotografia seleccionada será enviada à Google Cloud Vision para procurar correspondências, imagens semelhantes e páginas públicas onde aparece. '
+              'A PODOLSKY não guarda a fotografia no seu servidor, mas o fornecedor externo irá processá-la segundo as condições do Google Cloud. '
+              'A pesquisa não identifica pessoas nem prova que duas imagens representam a mesma pessoa.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Só análise local'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Enviar e pesquisar'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   Future<void> _sendText() async {
