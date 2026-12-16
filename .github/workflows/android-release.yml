@@ -121,15 +121,18 @@ jobs:
       - name: Verify remote inference endpoint configuration
         env:
           PODOLSKY_API_BASE_URL: ${{ secrets.PODOLSKY_API_BASE_URL }}
+          PODOLSKY_API_KEY: ${{ secrets.PODOLSKY_API_KEY }}
         run: |
-          if [ -z "$PODOLSKY_API_BASE_URL" ]; then
-            echo "PODOLSKY_API_BASE_URL secret is required. Release blocked to prevent a non-functional APK."
+          if [ -z "$PODOLSKY_API_BASE_URL" ] || [ -z "$PODOLSKY_API_KEY" ]; then
+            echo "PODOLSKY_API_BASE_URL and PODOLSKY_API_KEY secrets are required. Release blocked to prevent a non-functional APK."
             exit 1
           fi
+          echo "WARNING: the API key is embedded in this private-test APK. Never distribute it publicly."
 
       - name: Build universal Android APK (release)
         env:
           PODOLSKY_API_BASE_URL: ${{ secrets.PODOLSKY_API_BASE_URL }}
+          PODOLSKY_API_KEY: ${{ secrets.PODOLSKY_API_KEY }}
           PODOLSKY_MODEL: ${{ vars.PODOLSKY_MODEL }}
         run: |
           flutter build apk --release \
