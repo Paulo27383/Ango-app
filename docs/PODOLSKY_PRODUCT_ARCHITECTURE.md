@@ -32,7 +32,7 @@ OSINT is a central capability available through ordinary chat instructions, not 
 Supported planned workflows, subject to real provider integrations:
 - Public web search for names, usernames, public pages, domains, and indexed references. The cloud conversation now routes explicit/current research through DuckDuckGo and passes the returned public snippets to Cloudflare for synthesis.
 - Cross-reference publicly accessible results from Facebook, Instagram, TikTok, X, LinkedIn, YouTube, and Reddit, subject to each platform's public access and terms.
-- Image-file analysis, EXIF metadata extraction when present, visible-content description, and public reverse/similar-image search only when a suitable provider is configured.
+- Implemented in this branch: gallery image selection in the existing chat composer, explicit consent before cloud upload, visual description through Cloudflare Workers AI Gemma 4 Vision, and local-only EXIF extraction. Image uploads are limited to JPEG/PNG/WebP and 3.8 MB. Reverse/similar-image search remains unimplemented and is not claimed.
 - Implemented in the current branch: public DNS A/AAAA/MX/NS lookups and RDAP domain/IP registration lookups, with source links and private/reserved IP rejection. ASN, certificate, and deeper infrastructure correlation remain future work.
 - Document metadata inspection when a user supplies a document.
 - Evidence-based reports with source URLs, retrieval dates, findings, limitations, and confidence labels.
@@ -75,7 +75,7 @@ Cloudflare Worker:
 - Administrative creator functions require server-verified identity and authorization, never a client-supplied role.
 
 Workers AI:
-- Current configured model: @cf/zai-org/glm-4.7-flash.
+- Conversation model: @cf/zai-org/glm-4.7-flash. Image analysis model: @cf/google/gemma-4-26b-a4b-it (vision-capable). Both are called through the same Workers AI binding and remain subject to the Workers Free daily allocation; no paid fallback is configured.
 - Cloud-only inference. Provider quotas and availability can change; do not promise unlimited or permanently free access.
 
 External research:
@@ -124,7 +124,7 @@ Phase B — Conversation intelligence:
 
 Phase C — Research and OSINT:
 - Integrate web search into the cloud conversation path.
-- Add public-source domain/DNS/IP lookups, supplied-file metadata inspection, and source-backed reports.
+- Add public-source domain/DNS/IP lookups and supplied-image metadata inspection. Current branch adds visual image analysis and local EXIF extraction; reverse-image search and social-platform lookups still require compliant providers.
 - Add reverse-image and social-platform lookups only when compliant providers are available and verified.
 
 Phase D — Security and execution:
@@ -147,7 +147,7 @@ No Release is authorized merely because CI passes.
 - The subsequent navigation integration caused analyze to fail because the new navigation file emitted a deprecation info treated as an error; tests were skipped.
 - The existing app entry point had been changed from AssistantHomePage to a five-area PodolskyShell. This is being reverted to the original one-screen AssistantHomePage.
 - Cloud chat client and secure token storage exist, but runtime auth/inference still need live verification.
-- The web search service exists in the app, but its integration into the cloud-only chat path is not yet proven.
-- Public DNS/RDAP domain and IP lookups are implemented in the branch. Reverse-image search, image upload/EXIF reporting, broad social-network cross-referencing, and creator server authentication are not yet implemented.
+- Web search is routed into the cloud-only chat path and has automated routing tests.
+- Public DNS/RDAP domain and IP lookups are implemented. The current branch now adds image selection, explicit cloud-upload consent, Cloudflare vision analysis and local-only EXIF extraction. Reverse-image search, broad social-network cross-referencing, and creator server authentication remain unimplemented.
 - Cloudflare Worker runtime secret PODOLSKY_API_TOKEN still requires private verification in Cloudflare settings.
 - Local llama package/code references remain and require a separate safe audit; do not claim all local-model components are removed.
