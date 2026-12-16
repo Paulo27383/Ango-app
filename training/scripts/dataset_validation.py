@@ -24,6 +24,10 @@ def load_approved_rows(path: Path, minimum_rows: int = 10) -> list[dict]:
             raise ValueError(f"Line {number}: explicit consent and approved review required")
         if not isinstance(meta.get("source"), str) or not meta["source"].strip():
             raise ValueError(f"Line {number}: source is required")
+        if not isinstance(meta.get("license"), str) or not meta["license"].strip():
+            raise ValueError(f"Line {number}: license declaration is required")
+        if meta.get("license_verified") is not True:
+            raise ValueError(f"Line {number}: verified right-to-train declaration is required")
         if not isinstance(meta.get("language"), str) or not meta["language"].strip():
             raise ValueError(f"Line {number}: language is required")
         messages = row.get("messages")
