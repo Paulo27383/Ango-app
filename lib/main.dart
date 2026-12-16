@@ -11,7 +11,6 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'core/agent/android_agent_service.dart';
-import 'core/ai/local_llama_service.dart';
 import 'core/assistant/assistant_engine.dart';
 import 'core/ai/cloudflare_assistant_service.dart';
 import 'core/assistant/assistant_request.dart';
@@ -70,7 +69,6 @@ class AssistantHomePage extends StatefulWidget {
 class _AssistantHomePageState extends State<AssistantHomePage>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  late final LocalLlamaService _localService;
   late final DuckDuckGoSearchService _webService;
   late final ImageEvidenceSearchService _imageEvidenceSearch;
   late final PublicUsernameSearchService _usernameSearch;
@@ -89,7 +87,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
 
   AssistantState _state = AssistantState.idle;
   List<ConversationMessage> _messages = [];
-  String _modelStatus = 'Cérebro na nuvem: configura o token nas definições';
+  String _serviceStatus = 'Cérebro na nuvem: configura o token nas definições';
   bool _busy = false;
   bool _speechReady = false;
   bool _ttsSpeaking = false;
@@ -101,7 +99,6 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       vsync: this,
       duration: const Duration(milliseconds: 2400),
     )..repeat();
-    _localService = LocalLlamaService();
     _webService = DuckDuckGoSearchService();
     _usernameSearch = PublicUsernameSearchService(
       search: (query) => _webService.answer(query),
@@ -113,16 +110,14 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     _osintService = PublicOsintLookupService();
     _engine = AssistantEngine(
       router: const AssistantRequestRouter(),
-      localService: _localService,
       webService: _webService,
       cloudService: _cloudService,
     );
     if (widget.initializeDeviceServices) {
       unawaited(_loadHistory());
       unawaited(_recoverLostImage());
-// Cloud-only mode: no local model is loaded or downloaded.
     } else {
-      _modelStatus = 'Serviços do dispositivo desativados no teste';
+      _serviceStatus = 'Serviços do dispositivo desativados no teste';
     }
     if (widget.initializeDeviceServices) {
       _tts.setCompletionHandler(() {
@@ -168,7 +163,6 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     _webService.dispose();
     _cloudService.dispose();
     _osintService.dispose();
-    unawaited(_localService.unload());
     if (widget.initializeDeviceServices) {
       if (_speechReady) unawaited(_speech.stop());
       if (_ttsSpeaking) unawaited(_tts.stop());
@@ -500,15 +494,6 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         _state = AssistantState.speaking;
         _busy = false;
       });
-      if (reply.usedFallback) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'A pesquisa online não ficou disponível; foi usada a resposta local.',
-            ),
-          ),
-        );
-      }
     } catch (error) {
       final messageText = error.toString().contains('ligação à Internet')
           ? 'Não existe ligação à Internet. Liga o Wi-Fi ou os dados móveis e tenta novamente.'
