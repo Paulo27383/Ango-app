@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../../core/memory/local_memory_store.dart';
@@ -32,16 +33,19 @@ class _MemoryWorkspacePageState extends State<MemoryWorkspacePage> {
   Future<void> _refresh() async {
     try {
       final entries = await _store.list();
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         _entries = entries;
         _loading = false;
         _error = null;
-      });
+        });
+      }
     } catch (error) {
       if (mounted) setState(() {
         _loading = false;
         _error = 'Armazenamento seguro indisponível: $error';
-      });
+        });
+      }
     }
   }
 
