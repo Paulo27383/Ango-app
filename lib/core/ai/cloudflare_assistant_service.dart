@@ -178,7 +178,8 @@ class CloudflareAssistantService implements AssistantProviderService {
       }
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       lines.add('Worker Cloudflare: disponível.');
-      if (data['model'] is String) lines.add('Modelo configurado: ${data['model']}.');
+      if (data['model'] is String) lines.add('Modelo de conversa: ${data['model']}.');
+      if (data['vision_model'] is String) lines.add('Modelo visual: ${data['vision_model']}.');
       if (data['billing_mode'] is String) lines.add('Plano: ${data['billing_mode']}.');
       lines.add('Nota: o endpoint de saúde não valida o token da aplicação nem executa inferência.');
     } catch (error) {
