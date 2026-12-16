@@ -137,6 +137,7 @@ jobs:
         run: |
           flutter build apk --release \
             --dart-define=PODOLSKY_API_BASE_URL="$PODOLSKY_API_BASE_URL" \
+            --dart-define=PODOLSKY_API_KEY="$PODOLSKY_API_KEY" \
             --dart-define=PODOLSKY_MODEL="${PODOLSKY_MODEL:-podolsky}"
 
       - name: Verify APK and prepare an extractable package
