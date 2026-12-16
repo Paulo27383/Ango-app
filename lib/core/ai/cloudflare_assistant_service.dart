@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -99,6 +100,58 @@ class CloudflareAssistantService implements AssistantProviderService {
       throw StateError('O cérebro na nuvem devolveu uma resposta vazia.');
     }
     return AssistantReply(text: text.trim());
+  }
+
+
+  Future<AssistantReply> analyzeImage({
+    required Uint8List imageBytes,
+    required String mimeType,
+    required String prompt,
+  }) async {
+    const allowedTypes = {'image/jpeg', 'image/png', 'image/webp'};
+    if (!allowedTypes.contains(mimeType)) {
+      throw ArgumentError('Formato não suportado. Usa JPEG, PNG ou WebP.');
+    }
+    if (imageBytes.isEmpty || imageBytes.length > 3_800_000) {
+      throw ArgumentError('A imagem está vazia ou excede o limite de 3,8 MB.');
+    }
+    final token = await _storage.read(key: _tokenKey);
+    if (token == null || token.isEmpty) {
+      throw StateError('Configura o token de acesso Cloudflare nas definições da PODOLSKY.');
+    }
+    final imageDataUrl = 'data:$mimeType;base64,${base64Encode(imageBytes)}';
+    final response = await _client.post(
+      endpoint.replace(path: '/v1/vision/analyze', query: null),
+      headers: {
+        'authorization': 'Bearer $token',
+        'content-type': 'application/json',
+        'accept': 'application/json',
+      },
+      body: jsonEncode({
+        'prompt': prompt,
+        'image': imageDataUrl,
+      }),
+    ).timeout(const Duration(seconds: 60));
+    if (response.statusCode == 401) {
+      throw StateError('Token Cloudflare inválido. Atualiza-o nas definições.');
+    }
+    if (response.statusCode == 503) {
+      throw StateError('A análise visual gratuita está indisponível ou atingiu a quota diária. Não será usado nenhum serviço pago.');
+    }
+    if (response.statusCode != 200) {
+      throw StateError('Erro na análise visual (HTTP ${response.statusCode}).');
+    }
+    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+    final choices = decoded['choices'] as List<dynamic>?;
+    final first = choices?.isNotEmpty == true
+        ? choices!.first as Map<String, dynamic>
+        : null;
+    final message = first?['message'] as Map<String, dynamic>?;
+    final answer = message?['content'];
+    if (answer is! String || answer.trim().isEmpty) {
+      throw StateError('O modelo visual não devolveu uma análise.');
+    }
+    return AssistantReply(text: answer.trim());
   }
 
   Future<String> diagnostics() async {
