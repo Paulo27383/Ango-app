@@ -38,10 +38,73 @@ class RemoteAssistantService implements AssistantProviderService {
     if (base == null || !base.hasScheme || !['http', 'https'].contains(base.scheme)) {
       throw StateError('PODOLSKY_API_BASE_URL não é um endereço HTTP/HTTPS válido.');
     }
-    final endpoint = base.path.endsWith('/chat/completions')
+    final cleanPath = base.path.replaceFirst(RegExp(r'/+
+
+    final messages = <Map<String, String>>[
+      {
+        'role': 'system',
+        'content': 'És a PODOLSKY AI. Responde em português claro, '
+            'com rigor e transparência. Não inventes fontes, factos ou '
+            'capacidades. Distingue factos, inferências e incertezas. '
+            'Em pedidos OSINT, usa apenas dados públicos ou autorizados; '
+            'não identifiques pessoas privadas por reconhecimento facial, '
+            'não reveles moradas privadas nem facilites perseguição.',
+      },
+      ...history.where((m) => ['user', 'assistant'].contains(m.role)).take(8).map(
+            (m) => {'role': m.role, 'content': m.content},
+          ),
+      {'role': 'user', 'content': prompt},
+    ];
+
+    final response = await _client
+        .post(
+          endpoint,
+          headers: {
+            'Content-Type': 'application/json',
+            if (_apiKey.isNotEmpty) 'Authorization': 'Bearer $_apiKey',
+          },
+          body: jsonEncode({
+            'model': _model,
+            'messages': messages,
+            'temperature': 0.5,
+          }),
+        )
+        .timeout(const Duration(seconds: 75));
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw http.ClientException(
+        'Servidor PODOLSKY respondeu HTTP ${response.statusCode}.',
+        endpoint,
+      );
+    }
+
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Resposta inválida do servidor PODOLSKY.');
+    }
+    final choices = decoded['choices'];
+    final content = choices is List && choices.isNotEmpty
+        ? (choices.first is Map
+            ? (choices.first['message'] is Map
+                ? choices.first['message']['content']
+                : null)
+            : null)
+        : null;
+    if (content is! String || content.trim().isEmpty) {
+      throw const FormatException('O servidor PODOLSKY devolveu uma resposta vazia.');
+    }
+    return AssistantReply(text: content.trim());
+  }
+
+  void dispose() => _client.close();
+}
+), '');
+    final endpoint = cleanPath.endsWith('/chat/completions')
         ? base
         : base.replace(
-            path: '${base.path.replaceFirst(RegExp(r'/+$'), '')}/v1/chat/completions',
+            path: cleanPath.endsWith('/v1')
+                ? '$cleanPath/chat/completions'
+                : '$cleanPath/v1/chat/completions',
           );
 
     final messages = <Map<String, String>>[
