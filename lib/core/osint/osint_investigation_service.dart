@@ -1,13 +1,16 @@
 import '../assistant/assistant_engine.dart';
 import '../web/duckduckgo_search_service.dart';
 import 'osint_query_planner.dart';
+import 'osint_technical_service.dart';
 
 /// Performs small, sequential public-web searches for an OSINT query.
 /// It does not scrape private profiles or attempt to identify people in photos.
 class OsintInvestigationService {
-  OsintInvestigationService(this._web);
+  OsintInvestigationService(this._web, {OsintTechnicalService? technical})
+      : _technical = technical ?? OsintTechnicalService();
 
   final DuckDuckGoSearchService _web;
+  final OsintTechnicalService _technical;
   final OsintQueryPlanner _planner = const OsintQueryPlanner();
 
   Future<AssistantReply> investigate(String command) async {
@@ -32,9 +35,18 @@ class OsintInvestigationService {
     final reports = <String>[];
     final sources = <Uri>{};
     for (final query in plan.queries) {
-      final result = await _web.answer(query);
-      reports.add(result.text);
-      sources.addAll(result.sources);
+      try {
+        final result = await _web.answer(query);
+        reports.add(result.text);
+        sources.addAll(result.sources);
+      } catch (error) {
+        reports.add('Pesquisa Web não concluída: $error');
+      }
+    }
+    if (kind == 'osint domínio' || kind == 'osint dominio') {
+      reports.add('ANÁLISE TÉCNICA PÚBLICA\\n${await _technical.inspectDomain(plan.subject)}');
+      sources.add(Uri.https('rdap.org', '/domain/${plan.subject}'));
+      sources.add(Uri.https('cloudflare-dns.com', '/dns-query', {'name': plan.subject, 'type': 'A'}));
     }
 
     return AssistantReply(
