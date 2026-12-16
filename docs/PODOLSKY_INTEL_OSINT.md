@@ -73,4 +73,5 @@ A primeira camada executável está na app Flutter:
 - `lib/core/osint/osint_query_planner.dart` prepara pesquisas públicas para nomes de utilizador, domínios e descrições visuais.
 - `lib/core/osint/osint_investigation_service.dart` executa as pesquisas sequencialmente através do serviço Web e devolve as fontes à conversa.
 - Formatos reconhecidos: `OSINT utilizador: nome`, `OSINT domínio: exemplo.ao`, `OSINT imagem: descrição`.
-- Isto ainda não é uma plataforma OSINT completa. A pesquisa por descrição não é pesquisa reversa de imagem; carregamento de fotografia, EXIF, comparação visual e conectores sociais oficiais ainda não estão implementados.
+- A app já permite seleccionar uma fotografia da galeria e ler localmente campos EXIF JPEG comuns (fabricante, modelo, datas, orientação e GPS quando disponíveis), sem enviar o ficheiro para a Internet. O relatório alerta quando apresenta coordenadas GPS.
+- A pesquisa por descrição continua a não ser pesquisa reversa de imagem. Comparação visual, pesquisa de cópias por fornecedor autorizado e conectores sociais oficiais ainda não estão implementados.
