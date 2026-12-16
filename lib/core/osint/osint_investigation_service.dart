@@ -71,14 +71,14 @@ class OsintInvestigationService {
         limitation: 'A presença desta URL não confirma uma alegação nem a identidade de qualquer pessoa.',
       );
     }).toList(growable: false);
-    var evidenceReport = 'LIVRO DE EVIDÊNCIAS\\nNenhuma fonte pública utilizável foi recolhida.';
+    var evidenceReport = 'LIVRO DE EVIDÊNCIAS\nNenhuma fonte pública utilizável foi recolhida.';
     if (evidence.isNotEmpty) {
       final assessment = _ledger.assess(evidence);
-      evidenceReport = 'LIVRO DE EVIDÊNCIAS\\n'
-          'Referências registadas: ${assessment.evidence.length}\\n'
-          'Hosts distintos: ${assessment.distinctHosts}\\n'
-          'Avaliação: ${assessment.explanation}\\n'
-          '${evidence.map((item) => '- ${item.source.host}: ${item.source}').join('\\n')}';
+      evidenceReport = 'LIVRO DE EVIDÊNCIAS\n'
+          'Referências registadas: ${assessment.evidence.length}\n'
+          'Hosts distintos: ${assessment.distinctHosts}\n'
+          'Avaliação: ${assessment.explanation}\n'
+          '${evidence.map((item) => '- ${item.source.host}: ${item.source}').join('\n')}';
     }
     final collectedAt = collectedAtDate.toIso8601String();
     return AssistantReply(
