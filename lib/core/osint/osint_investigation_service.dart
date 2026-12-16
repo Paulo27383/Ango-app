@@ -90,6 +90,7 @@ class OsintInvestigationService {
           'Confiança inicial: baixa até confirmação independente em fontes distintas. '
           'Uma correspondência de nome não prova identidade.\n\n'
           '${reports.join('\n\n────────────────────\n\n')}',
+          '$evidenceReport',
       sources: sources.toList(growable: false),
     );
   }
