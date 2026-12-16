@@ -1,0 +1,80 @@
+name: PODOLSKY Scratch Brain — Small CPU Experiment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: podolsky-scratch-experiment
+  cancel-in-progress: false
+
+jobs:
+  train-and-evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout cloud-brain branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/podolsky-cloud-brain-v1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install CPU-only training dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install -r training/requirements.txt
+
+      - name: Assemble approved training corpus
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/podolsky-data artifacts
+          cat training/data/seed_pt_ao.jsonl training/data/curriculum_pt_ao_v1.jsonl training/data/curriculum_pt_ao_v2_1000.jsonl > /tmp/podolsky-data/approved-pt-ao.jsonl
+          test "$(wc -l < /tmp/podolsky-data/approved-pt-ao.jsonl)" -ge 1000
+
+      - name: Train a tiny from-scratch experiment
+        run: |
+          python training/train_from_scratch.py \
+            --dataset /tmp/podolsky-data/approved-pt-ao.jsonl \
+            --output artifacts/podolsky-scratch-experiment.pt \
+            --steps 20 \
+            --batch-size 2 \
+            --eval-interval 10 \
+            --eval-batches 1 \
+            --patience 2 \
+            --device cpu
+
+      - name: Generate held-out compositional review report
+        run: |
+          python training/evaluate_checkpoint.py \
+            --checkpoint artifacts/podolsky-scratch-experiment.pt \
+            --cases training/evaluation/pt-AO-compositional.jsonl \
+            --output artifacts/compositional-review.jsonl \
+            --max-new-tokens 24 \
+            --temperature 0
+
+      - name: Record artifact checksums and experiment limits
+        run: |
+          sha256sum artifacts/podolsky-scratch-experiment.pt artifacts/compositional-review.jsonl > artifacts/SHA256SUMS.txt
+          {
+            echo "Experiment: tiny CPU smoke run"
+            echo "Initialization: random; no pretrained model"
+            echo "Training steps requested: 20"
+            echo "Evaluation: held-out compositional cases; human review required"
+            echo "This checkpoint is experimental and must not be used in the app."
+          } > artifacts/EXPERIMENT-NOTES.txt
+
+      - name: Upload experimental checkpoint and review report
+        uses: actions/upload-artifact@v4
+        with:
+          name: PODOLSKY-SCRATCH-EXPERIMENT
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 7
