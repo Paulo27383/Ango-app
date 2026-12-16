@@ -39,3 +39,7 @@ Para validar apenas o formato e o pipeline, usar o conjunto de semente num ambie
 O ficheiro `data/curriculum_pt_ao_v2_1000.jsonl` acrescenta 1.000 registos originais em português, cobrindo 40 conceitos de programação, redes, cibersegurança, OSINT, bases de dados, Android e fundamentos de sistemas. Para cada conceito há perguntas em cinco ângulos (definição, finalidade, exemplo, cuidados e resumo), com formulações variadas.
 
 **Nota de qualidade:** os 1.000 registos são exemplos de pergunta/resposta e não 1.000 factos independentes; algumas respostas são intencionalmente repetidas entre formulações do mesmo conceito. Por isso, este ficheiro serve para ampliar cobertura de instruções e testar o formato, não como benchmark independente nem como prova de conhecimento. Antes de um treino sério, deduplicar/agrupá-los por conceito, separar avaliação por conceito para evitar fuga entre treino e validação, rever tecnicamente as respostas e acrescentar material mais profundo e diversificado. Não declarar que o modelo aprendeu estes conteúdos até existir treino real e avaliação de um checkpoint.
+
+### Separação de treino e validação
+
+O treino separa os exemplos por `metadata.topic`: um assunto inteiro fica apenas no treino ou apenas na validação. Isto reduz a fuga de perguntas quase iguais entre as duas partes do corpus. Se todos os exemplos tiverem o mesmo assunto, o treino interrompe-se em vez de produzir uma avaliação enganadora. Os tópicos usados em cada divisão ficam registados nos metadados do checkpoint.
