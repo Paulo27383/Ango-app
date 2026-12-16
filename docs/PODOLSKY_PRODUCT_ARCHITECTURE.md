@@ -76,7 +76,7 @@ Cloudflare Worker:
 
 Workers AI:
 - Conversation model: @cf/zai-org/glm-4.7-flash. Image analysis model: @cf/google/gemma-4-26b-a4b-it (vision-capable). Both are called through the same Workers AI binding and remain subject to the Workers Free daily allocation; no paid fallback is configured.
-- Cloud-only inference. Provider quotas and availability can change; do not promise unlimited or permanently free access.
+- Cloud-only inference. The app contains no on-device language model, model downloader, model installer, or local inference fallback. Provider quotas and availability can change; do not promise unlimited or permanently free access.
 
 External research:
 - Web and OSINT providers must be integrated explicitly and tested.
@@ -101,7 +101,7 @@ External research:
 5. Verify the result using the relevant provider/tool.
 6. Report success, failure, limitations, sources, and remaining work accurately.
 
-Never claim an operation succeeded without confirmation from the tool/provider. Never silently change to a local model or paid service if cloud inference fails.
+Never claim an operation succeeded without confirmation from the tool/provider. If cloud inference fails or reaches quota, report the failure. Never fall back to a local model or paid service.
 
 ## 7. Data and privacy
 
@@ -144,10 +144,9 @@ No Release is authorized merely because CI passes.
 
 - Flutter validation run 49909690350 passed before the recent navigation change.
 - Architecture-document-only run 49920146601 passed.
-- The subsequent navigation integration caused analyze to fail because the new navigation file emitted a deprecation info treated as an error; tests were skipped.
-- The existing app entry point had been changed from AssistantHomePage to a five-area PodolskyShell. This is being reverted to the original one-screen AssistantHomePage.
-- Cloud chat client and secure token storage exist, but runtime auth/inference still need live verification.
+- The current branch retains the one-screen AssistantHomePage entry point.
+- - Cloud chat client and secure token storage exist, but runtime auth/inference still need live verification.
 - Web search is routed into the cloud-only chat path and has automated routing tests.
 - Public DNS/RDAP domain and IP lookups are implemented. The current branch now adds image selection, explicit cloud-upload consent, Cloudflare vision analysis and local-only EXIF extraction. Reverse-image search, broad social-network cross-referencing, and creator server authentication remain unimplemented.
 - Cloudflare Worker runtime secret PODOLSKY_API_TOKEN still requires private verification in Cloudflare settings.
-- Local llama package/code references remain and require a separate safe audit; do not claim all local-model components are removed.
+- Local language-model runtime, model metadata, downloader/installer, package dependency, and NDK-specific release setup have been removed from the feature branch.
