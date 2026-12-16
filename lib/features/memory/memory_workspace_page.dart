@@ -35,15 +35,16 @@ class _MemoryWorkspacePageState extends State<MemoryWorkspacePage> {
       final entries = await _store.list();
       if (mounted) {
         setState(() {
-        _entries = entries;
-        _loading = false;
-        _error = null;
+          _entries = entries;
+          _loading = false;
+          _error = null;
         });
       }
     } catch (error) {
-      if (mounted) setState(() {
-        _loading = false;
-        _error = 'Armazenamento seguro indisponível: $error';
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = 'Armazenamento seguro indisponível: $error';
         });
       }
     }
