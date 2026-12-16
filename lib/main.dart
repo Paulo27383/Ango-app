@@ -276,7 +276,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
             title: const Text('Pesquisar esta imagem na Internet?'),
             content: const Text(
               'Se continuares, a fotografia seleccionada será enviada à Google Cloud Vision para procurar correspondências, imagens semelhantes e páginas públicas onde aparece. '
-              'A PODOLSKY não guarda a fotografia no seu servidor, mas o fornecedor externo irá processá-la segundo as condições do Google Cloud. '
+              'A PODOLSKY não grava a fotografia em armazenamento permanente; o processamento do upload pode usar um buffer temporário. O fornecedor externo irá processá-la segundo as condições do Google Cloud. '
               'A pesquisa não identifica pessoas nem prova que duas imagens representam a mesma pessoa.',
             ),
             actions: [
