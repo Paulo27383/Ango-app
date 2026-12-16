@@ -252,6 +252,31 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       return;
     }
 
+    final requestsImageAnalysis =
+        (normalizedCommand.contains('fotografia') ||
+            normalizedCommand.contains('imagem') ||
+            normalizedCommand.contains('foto')) &&
+        (normalizedCommand.contains('investiga') ||
+            normalizedCommand.contains('analisa') ||
+            normalizedCommand.contains('onde aparece') ||
+            normalizedCommand.contains('onde foi publicada'));
+    if (requestsImageAnalysis) {
+      await _saveMessage(
+        ConversationMessage(
+          role: 'assistant',
+          content: 'A análise visual e a pesquisa reversa de imagens ainda não estão ligadas nesta versão. Não vou fingir que analisei a fotografia. O módulo de envio de imagens, EXIF e pesquisa de aparições públicas continua por integrar.',
+          createdAt: DateTime.now(),
+        ),
+      );
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _state = AssistantState.idle;
+        });
+      }
+      return;
+    }
+
     final domainCommand = RegExp(
       r'^(?:consulta(?:\s+dns)?|analisa|investiga|verifica)\s+(?:o\s+)?dom[ií]nio\s+([^\s]+)$',
       caseSensitive: false,
