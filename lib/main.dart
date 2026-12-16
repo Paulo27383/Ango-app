@@ -10,7 +10,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'core/agent/android_agent_service.dart';
 import 'core/ai/local_llama_service.dart';
-import 'core/ai/local_model_installer.dart';
 import 'core/assistant/assistant_engine.dart';
 import 'core/ai/cloudflare_assistant_service.dart';
 import 'core/assistant/assistant_request.dart';
@@ -64,7 +63,6 @@ class AssistantHomePage extends StatefulWidget {
 class _AssistantHomePageState extends State<AssistantHomePage>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  late final LocalModelInstaller _installer;
   late final LocalLlamaService _localService;
   late final DuckDuckGoSearchService _webService;
   late final AssistantEngine _engine;
@@ -79,11 +77,9 @@ class _AssistantHomePageState extends State<AssistantHomePage>
   AssistantState _state = AssistantState.idle;
   List<ConversationMessage> _messages = [];
   String _modelStatus = 'Cérebro na nuvem: configura o token nas definições';
-  bool _modelReady = false;
   bool _busy = false;
   bool _speechReady = false;
   bool _ttsSpeaking = false;
-  double? _downloadProgress;
 
   @override
   void initState() {
@@ -92,7 +88,6 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       vsync: this,
       duration: const Duration(milliseconds: 2400),
     )..repeat();
-    _installer = LocalModelInstaller();
     _localService = LocalLlamaService();
     _webService = DuckDuckGoSearchService();
     _cloudService = CloudflareAssistantService();
@@ -145,34 +140,10 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     }
   }
 
-  Future<void> _checkLocalModel() async {
-    try {
-      final installed = await _installer.isInstalled();
-      if (!installed) {
-        if (mounted) {
-          setState(() => _modelStatus = 'Modelo local não instalado');
-        }
-        return;
-      }
-      await _localService.load((await _installer.modelFile()).path);
-      if (mounted) {
-        setState(() {
-          _modelReady = true;
-          _modelStatus = 'Modelo local pronto';
-        });
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() => _modelStatus = 'Falha ao carregar o modelo: $error');
-      }
-    }
-  }
-
   @override
   void dispose() {
     _controller.dispose();
     _messageController.dispose();
-    _installer.dispose();
     _webService.dispose();
     _cloudService.dispose();
     unawaited(_localService.unload());
@@ -198,114 +169,6 @@ class _AssistantHomePageState extends State<AssistantHomePage>
   }
 
   Future<bool> _hasInternet() => NetworkAccess.isAvailable();
-
-  Future<void> _installModel() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Instalar cérebro local'),
-        content: const Text(
-          'O SmolLM2 360M Q2_K ocupa aproximadamente 219 MB. '
-          'Podes instalar por Wi-Fi ou por dados móveis. '
-          'Se estiveres a usar dados móveis, a aplicação pedirá uma confirmação '
-          'adicional antes de transferir o ficheiro.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Continuar'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    var allowMobileData = false;
-    try {
-      final transports = await NetworkAccess.current();
-      if (!mounted) return;
-      if (!NetworkAccess.hasInternetTransport(transports)) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Sem ligação. Liga o Wi-Fi ou os dados móveis e tenta novamente.'),
-          ),
-        );
-        return;
-      }
-      if (NetworkAccess.hasMobileData(transports) &&
-          !NetworkAccess.hasWifi(transports)) {
-        final mobileConfirmed = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Usar dados móveis?'),
-            content: const Text(
-              'O modelo tem cerca de 219 MB. A transferência pode consumir '
-              'aproximadamente 219 MB do teu pacote de Internet móvel. '
-              'Confirma apenas se aceitas esse consumo.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancelar'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Aceitar 219 MB'),
-              ),
-            ],
-          ),
-        );
-        if (mobileConfirmed != true) return;
-        allowMobileData = true;
-      }
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível verificar a ligação. Download bloqueado.'),
-        ),
-      );
-      return;
-    }
-
-    setState(() {
-      _busy = true;
-      _downloadProgress = 0;
-      _modelStatus = 'A descarregar modelo…';
-    });
-
-    try {
-      final file = await _installer.install(
-        onProgress: (progress) {
-          if (mounted) setState(() => _downloadProgress = progress);
-        },
-        allowMobileData: allowMobileData,
-      );
-      await _localService.load(file.path);
-      if (!mounted) return;
-      setState(() {
-        _modelReady = true;
-        _modelStatus = 'Modelo local pronto';
-        _downloadProgress = null;
-        _busy = false;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Modelo instalado e carregado.')),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _modelStatus = 'Falha na instalação: $error';
-        _downloadProgress = null;
-        _busy = false;
-      });
-    }
-  }
 
   Future<bool> _confirmAction(AndroidActionProposal proposal) async {
     return await showDialog<bool>(
@@ -659,12 +522,6 @@ class _AssistantHomePageState extends State<AssistantHomePage>
               ),
               const SizedBox(height: 14),
               Text(_modelStatus, style: const TextStyle(color: Color(0xFFB7C8DA))),
-              if (_downloadProgress != null) ...[
-                const SizedBox(height: 12),
-                LinearProgressIndicator(value: _downloadProgress),
-                const SizedBox(height: 4),
-                Text('${(_downloadProgress! * 100).toStringAsFixed(0)}%'),
-              ],
               const SizedBox(height: 14),
               ListTile(
                 contentPadding: EdgeInsets.zero,
