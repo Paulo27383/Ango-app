@@ -8,7 +8,7 @@ void main() {
       final source = Uri.https('example.com', '/article');
       final web = _FakeProvider(
         reply: AssistantReply(
-          text: '1. Resultado público.\\nFonte: $source',
+          text: '1. Resultado público.\nFonte: $source',
           sources: [source],
         ),
       );
