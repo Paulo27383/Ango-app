@@ -108,7 +108,7 @@ class CloudflareAssistantService implements AssistantProviderService {
     ];
     if (!hasInternet) {
       lines.add('Worker Cloudflare: não verificado por falta de Internet.');
-      return lines.join('\\n');
+      return lines.join('\n');
     }
     try {
       final healthUri = endpoint.replace(path: '/health', query: null);
@@ -118,7 +118,7 @@ class CloudflareAssistantService implements AssistantProviderService {
       ).timeout(const Duration(seconds: 12));
       if (response.statusCode != 200) {
         lines.add('Worker Cloudflare: resposta HTTP ${response.statusCode}.');
-        return lines.join('\\n');
+        return lines.join('\n');
       }
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       lines.add('Worker Cloudflare: disponível.');
@@ -128,7 +128,7 @@ class CloudflareAssistantService implements AssistantProviderService {
     } catch (error) {
       lines.add('Worker Cloudflare: não foi possível confirmar a ligação ($error).');
     }
-    return lines.join('\\n');
+    return lines.join('\n');
   }
 
   void dispose() => _client.close();
