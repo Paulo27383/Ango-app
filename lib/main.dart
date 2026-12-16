@@ -495,7 +495,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Não foi possível selecionar a imagem: ${error}')),
+          SnackBar(content: Text('Não foi possível selecionar a imagem: $error')),
         );
       }
     }
