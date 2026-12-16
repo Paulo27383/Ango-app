@@ -88,6 +88,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
   AssistantState _state = AssistantState.idle;
   List<ConversationMessage> _messages = [];
   String _serviceStatus = 'Cérebro na nuvem: configura o token nas definições';
+  String _historyStatus = 'Histórico local disponível';
   bool _busy = false;
   bool _speechReady = false;
   bool _ttsSpeaking = false;
@@ -135,7 +136,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       if (mounted) setState(() => _messages = history);
     } catch (error) {
       if (mounted) {
-        setState(() => _modelStatus = 'Memória local indisponível: $error');
+        setState(() => _historyStatus = 'Histórico local indisponível: $error');
       }
     }
   }
@@ -890,7 +891,9 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                 style: TextStyle(letterSpacing: 2, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 14),
-              Text(_modelStatus, style: const TextStyle(color: Color(0xFFB7C8DA))),
+              Text(_serviceStatus, style: const TextStyle(color: Color(0xFFB7C8DA))),
+              const SizedBox(height: 6),
+              Text(_historyStatus, style: const TextStyle(color: Color(0xFFB7C8DA))),
               const SizedBox(height: 14),
               ListTile(
                 contentPadding: EdgeInsets.zero,
