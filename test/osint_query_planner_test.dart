@@ -17,6 +17,12 @@ void main() {
     expect(planner.domain('https://example.ao/path').subject, 'example.ao');
   });
 
+  test('validates public IP addresses before preparing lookups', () {
+    expect(planner.ipAddress('8.8.8.8').subject, '8.8.8.8');
+    expect(planner.ipAddress('2001:4860:4860::8888').subject, '2001:4860:4860::8888');
+    expect(() => planner.ipAddress('not-an-ip'), throwsArgumentError);
+  });
+
   test('image description search does not claim face identification', () {
     final plan = planner.imageWebReferences('edifício azul com torre');
     expect(plan.queries, isNotEmpty);
