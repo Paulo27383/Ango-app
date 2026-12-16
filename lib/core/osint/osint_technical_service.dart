@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-/// Public RDAP and DNS-over-HTTPS lookups for a domain supplied by the user.
+/// Public RDAP, DNS-over-HTTPS and certificate-transparency lookups.
 class OsintTechnicalService {
   OsintTechnicalService({http.Client? client})
       : _client = client ?? http.Client();
@@ -11,7 +11,7 @@ class OsintTechnicalService {
 
   Future<String> inspectDomain(String domain) async {
     final host = domain.trim().toLowerCase();
-    final sections = await Future.wait([
+    final results = await Future.wait([
       _rdap(host),
       _certificates(host),
       _dns(host, 'A'),
@@ -19,7 +19,7 @@ class OsintTechnicalService {
       _dns(host, 'MX'),
       _dns(host, 'NS'),
     ]);
-    return sections.join('\n\n');
+    return results.join('\n\n');
   }
 
   Future<String> inspectIp(String address) => _rdapIp(address.trim());
@@ -40,7 +40,12 @@ class OsintTechnicalService {
       final country = data['country']?.toString() ?? 'não indicado';
       final start = data['startAddress']?.toString() ?? '?';
       final end = data['endAddress']?.toString() ?? '?';
-      return 'RDAP IP — $address\\nBloco: $start – $end\\nEntidade: $name ($handle)\\nPaís indicado no registo: $country\\nFonte: $uri\\nNota: dados de registo não representam localização física exacta nem reputação de segurança.';
+      return 'RDAP IP — $address\n'
+          'Bloco: $start – $end\n'
+          'Entidade: $name ($handle)\n'
+          'País indicado no registo: $country\n'
+          'Fonte: $uri\n'
+          'Nota: dados de registo não representam localização física exacta nem reputação de segurança.';
     } catch (error) {
       return 'RDAP IP: falha na consulta ($error).';
     }
@@ -56,10 +61,13 @@ class OsintTechnicalService {
       final decoded = jsonDecode(response.body);
       if (decoded is! List) return 'Certificados CT: resposta inválida.';
       final rows = decoded.whereType<Map>().take(30).map((item) {
-        final names = (item['name_value']?.toString() ?? '').replaceAll('\\n', ', ');
+        final names = (item['name_value']?.toString() ?? '').replaceAll('\n', ', ');
         return 'ID ${item['id']}: $names (emissão ${item['not_before'] ?? '?'}, expiração ${item['not_after'] ?? '?'})';
       }).toList();
-      return 'CERTIFICADOS TRANSPARÊNCIA — ${rows.length} registos apresentados (máximo 30)\\n${rows.isEmpty ? 'Sem registos devolvidos.' : rows.join('\\n')}\\nFonte: $uri\\nNota: certificados listados não provam que um serviço esteja actualmente activo.';
+      return 'CERTIFICADOS TRANSPARÊNCIA — ${rows.length} registos apresentados (máximo 30)\n'
+          '${rows.isEmpty ? 'Sem registos devolvidos.' : rows.join('\n')}\n'
+          'Fonte: $uri\n'
+          'Nota: certificados listados não provam que um serviço esteja actualmente activo.';
     } catch (error) {
       return 'Certificados CT: falha na consulta ($error).';
     }
@@ -126,7 +134,8 @@ class OsintTechnicalService {
               .take(8)
               .toList()
           : <String>[];
-      return "DNS $type: ${values.isEmpty ? 'sem registos devolvidos' : values.join(', ')}\nFonte: $uri";
+      return 'DNS $type: ${values.isEmpty ? 'sem registos devolvidos' : values.join(', ')}\n'
+          'Fonte: $uri';
     } catch (error) {
       return 'DNS $type: falha na consulta ($error).';
     }
