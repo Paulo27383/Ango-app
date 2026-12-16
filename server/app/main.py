@@ -11,7 +11,9 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 MODEL_ID = os.getenv("PODOLSKY_MODEL_ID", "Qwen/Qwen2.5-0.5B-Instruct")
 API_TOKEN = os.getenv("PODOLSKY_API_TOKEN", "")
-MAX_NEW_TOKENS = int(os.getenv("PODOLSKY_MAX_NEW_TOKENS", "512"))\nMAX_IMAGE_BYTES = 8 * 1024 * 1024\nALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+MAX_NEW_TOKENS = int(os.getenv("PODOLSKY_MAX_NEW_TOKENS", "512"))
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
+ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
 
 app = FastAPI(title="PODOLSKY Inference API", version="0.1.0")
 origins = [x.strip() for x in os.getenv("PODOLSKY_CORS_ORIGINS", "").split(",") if x.strip()]
