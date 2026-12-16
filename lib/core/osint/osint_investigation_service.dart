@@ -45,7 +45,7 @@ class OsintInvestigationService {
       }
     }
     if (kind == 'osint ip') {
-      reports.add('ANÁLISE TÉCNICA PÚBLICA\\n${await _technical.inspectIp(plan.subject)}');
+      reports.add('ANÁLISE TÉCNICA PÚBLICA\n${await _technical.inspectIp(plan.subject)}');
       sources.add(Uri.https('rdap.org', '/ip/${plan.subject}'));
     }
     if (kind == 'osint domínio' || kind == 'osint dominio') {
@@ -61,7 +61,7 @@ class OsintInvestigationService {
     return AssistantReply(
       text: 'RELATÓRIO OSINT — ${plan.subject}\n'
           'Recolhido em (UTC): $collectedAt\n'
-          'Método: pesquisa Web pública; para domínios, também RDAP e DNS.\n'
+          'Método: pesquisa Web pública; para IPs, RDAP; para domínios, RDAP, DNS e certificados públicos.\n'
           '${plan.scope}\n\n'
           'Pesquisas públicas executadas: ${plan.queries.length}. '
           'Confiança inicial: baixa até confirmação independente em fontes distintas. '
