@@ -38,7 +38,7 @@ jobs:
 
       - name: Compile Python sources
         run: |
-          python -m py_compile server/app/main.py server/app/brain/model.py server/app/brain/tokenizer.py training/train_from_scratch.py training/evaluate_checkpoint.py
+          python -m py_compile server/app/main.py server/app/brain/model.py server/app/brain/tokenizer.py training/train_from_scratch.py training/evaluate_checkpoint.py training/scripts/privacy_scan.py
 
       - name: Run backend and scratch-training tests
         env:
