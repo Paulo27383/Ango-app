@@ -105,6 +105,53 @@ void main() {
     expect(web.receivedPrompt, isNull);
   });
 
+  test('sends approved memory only to the remote provider for a normal prompt', () async {
+    final remote = _FakeService(const AssistantReply(text: 'personalized answer'));
+    final web = _FakeService(const AssistantReply(text: 'web answer'));
+    final engine = AssistantEngine(
+      router: const AssistantRequestRouter(),
+      remoteService: remote,
+      webService: web,
+    );
+
+    await engine.respond(
+      const AssistantRequest(
+        text: 'Que plano devo seguir?',
+        approvedMemory: ['Prefiro estudar Flutter no telemóvel.'],
+      ),
+    );
+
+    expect(remote.receivedPrompt, contains('Prefiro estudar Flutter no telemóvel.'));
+    expect(remote.receivedPrompt, contains('Que plano devo seguir?'));
+    expect(web.receivedPrompt, isNull);
+  });
+
+  test('does not send approved memory to web search or web-result synthesis', () async {
+    final remote = _FakeService(
+      const AssistantReply(text: 'resumo'),
+    )..isReady = true;
+    final web = _FakeService(
+      const AssistantReply(text: 'resultado público'),
+    );
+    final engine = AssistantEngine(
+      router: const AssistantRequestRouter(),
+      remoteService: remote,
+      webService: web,
+    );
+
+    await engine.respond(
+      const AssistantRequest(
+        text: 'Pesquisa na internet sobre notícias de hoje',
+        approvedMemory: ['Informação pessoal aprovada'],
+      ),
+    );
+
+    expect(web.receivedPrompt, 'notícias de hoje');
+    expect(web.receivedPrompt, isNot(contains('Informação pessoal aprovada')));
+    expect(remote.receivedPrompt, contains('resultado público'));
+    expect(remote.receivedPrompt, isNot(contains('Informação pessoal aprovada')));
+  });
+
   test('uses the configured remote provider for a normal prompt', () async {
     final remote = _FakeService(
       const AssistantReply(text: ''),
