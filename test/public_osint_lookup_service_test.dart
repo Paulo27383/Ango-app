@@ -8,6 +8,11 @@ import 'package:podolsky/core/osint/public_osint_lookup_service.dart';
 void main() {
   test('domain lookup returns DNS, RDAP metadata and source links', () async {
     final client = MockClient((request) async {
+      if (request.url.host == 'crt.sh') {
+        return http.Response(jsonEncode([
+          {'common_name': 'example.com', 'name_value': 'example.com', 'issuer_name': 'Example CA, O=Test', 'not_before': '2026-01-01', 'not_after': '2027-01-01'},
+        ]), 200, headers: {'content-type': 'application/json'});
+      }
       if (request.url.host == 'dns.google') {
         final type = request.url.queryParameters['type'];
         final record = switch (type) {
@@ -51,6 +56,9 @@ void main() {
     expect(result.text, contains('1995-08-14'));
     expect(result.sources, hasLength(9));
     expect(result.text, contains('Certificados públicos'));
+    expect(result.text, contains('Example CA'));
+    expect(result.text, contains('Política DMARC'));
+    expect(result.text, contains('SPF:'));
     service.dispose();
   });
 
