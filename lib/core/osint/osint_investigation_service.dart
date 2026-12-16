@@ -46,7 +46,9 @@ class OsintInvestigationService {
     if (kind == 'osint domínio' || kind == 'osint dominio') {
       reports.add('ANÁLISE TÉCNICA PÚBLICA\\n${await _technical.inspectDomain(plan.subject)}');
       sources.add(Uri.https('rdap.org', '/domain/${plan.subject}'));
-      sources.add(Uri.https('cloudflare-dns.com', '/dns-query', {'name': plan.subject, 'type': 'A'}));
+      for (final type in ['A', 'AAAA', 'MX', 'NS']) {
+        sources.add(Uri.https('cloudflare-dns.com', '/dns-query', {'name': plan.subject, 'type': type}));
+      }
     }
 
     return AssistantReply(
