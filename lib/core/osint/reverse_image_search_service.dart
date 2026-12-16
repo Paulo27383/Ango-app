@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;\nimport 'package:http_parser/http_parser.dart';
+import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 /// Optional reverse-image lookup. The image is sent only after the UI has
 /// obtained explicit consent for this individual search.
@@ -102,7 +103,7 @@ class ReverseImageSearchService {
     lines.add('');
     lines.add('Limitação: semelhança visual não prova identidade, autoria, data ou localização.');
     lines.add('A imagem foi enviada ao fornecedor externo para esta pesquisa; o servidor PODOLSKY não a guarda.');
-    return lines.join('\\n');
+    return lines.join('\n');
   }
 
   void dispose() => _client.close();
