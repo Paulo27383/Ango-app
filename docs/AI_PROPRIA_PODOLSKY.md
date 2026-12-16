@@ -12,7 +12,7 @@ Construir uma assistente cuja identidade, dados de especialização, memória, a
 - Nunca permitir que uma resposta ou memória altere diretamente os pesos do modelo sem validação.
 
 ## Componentes
-1. **Modelo-base:** candidato inicial SmolLM2-360M-Instruct para experiências de baixo custo. A escolha final depende de testes reais em português, qualidade, licença e memória de execução. Não é ainda um modelo PODOLSKY treinado.
+1. **Modelo-base:** candidato principal Qwen/Qwen2.5-0.5B-Instruct para benchmark em português, pois declara suporte a mais de 29 idiomas incluindo português e licença Apache 2.0. SmolLM2-360M-Instruct permanece comparativo, mas declara foco primário em inglês. A escolha final depende de testes em português de Angola, qualidade, licença e memória. Fontes: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct e https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct.
 2. **Memória de conversa:** histórico local separado dos pesos do modelo. Memória recuperada é contexto, não aprendizagem dos parâmetros.
 3. **Base de conhecimento:** documentos e fontes públicas com origem, data e licença registadas; pesquisa e recuperação podem atualizar o contexto sem retreinar o modelo.
 4. **Dataset supervisionado:** exemplos aprovados em JSONL, com consentimento, origem, idioma e revisão.
@@ -39,10 +39,10 @@ Construir uma assistente cuja identidade, dados de especialização, memória, a
 ## Estado inicial
 - [x] Definir arquitetura e separar memória, recuperação e treino.
 - [x] Definir formato de exemplos supervisionados.
-- [ ] Comparar modelos candidatos em português e confirmar licenças.
+- [x] Comparar documentalmente candidatos e selecionar Qwen2.5-0.5B-Instruct para benchmark inicial.
 - [ ] Criar dataset inicial validado.
-- [ ] Implementar pipeline de treino reproduzível.
-- [ ] Criar testes de regressão e avaliação.
+- [x] Criar pipeline inicial de treino LoRA com validação de consentimento.
+- [x] Definir esquema de casos de avaliação; benchmark real ainda pendente.
 - [ ] Exportar modelo/adaptador e testar inferência.
 - [ ] Integrar serviço próprio com a aplicação Android.
 - [ ] Remover definitivamente a instalação do modelo antigo e validar a aplicação.
