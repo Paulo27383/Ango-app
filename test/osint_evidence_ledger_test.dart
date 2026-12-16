@@ -69,6 +69,26 @@ void main() {
     expect(result.explanation, contains('não corroboram'));
   });
 
+  test('context-only search results are not described as corroboration', () {
+    final result = ledger.assess([
+      OsintEvidence.create(
+        id: 'a', claimKey: 'search:handle', statement: 'Search result',
+        source: Uri.https('one.example', '/'),
+        collectedAt: DateTime.utc(2026, 12, 16),
+        polarity: EvidencePolarity.contextOnly,
+        limitation: 'Search indexing is incomplete.',
+      ),
+      OsintEvidence.create(
+        id: 'b', claimKey: 'search:handle', statement: 'Search result',
+        source: Uri.https('two.example', '/'),
+        collectedAt: DateTime.utc(2026, 12, 16),
+        polarity: EvidencePolarity.contextOnly,
+        limitation: 'Search indexing is incomplete.',
+      ),
+    ]);
+    expect(result.explanation, contains('não corroboram'));
+  });
+
   test('does not mix different claims in one assessment', () {
     final first = evidence(id: 'a', host: 'one.example');
     final second = OsintEvidence.create(
