@@ -20,7 +20,7 @@ class RemoteAssistantService implements AssistantProviderService {
   );
 
   @override
-  bool get isReady => _baseUrl.trim().isNotEmpty;
+  bool get isReady => _baseUrl.trim().isNotEmpty && _apiKey.trim().isNotEmpty;
 
   @override
   Future<AssistantReply> answer(
@@ -37,9 +37,20 @@ class RemoteAssistantService implements AssistantProviderService {
     final base = Uri.tryParse(_baseUrl);
     if (base == null ||
         !base.hasScheme ||
-        !['http', 'https'].contains(base.scheme)) {
+        !['http', 'https'].contains(base.scheme) ||
+        base.host.isEmpty ||
+        base.userInfo.isNotEmpty ||
+        base.hasFragment) {
       throw StateError(
         'PODOLSKY_API_BASE_URL não é um endereço HTTP/HTTPS válido.',
+      );
+    }
+    final isLoopback = base.host == 'localhost' ||
+        base.host == '127.0.0.1' ||
+        base.host == '::1';
+    if (base.scheme != 'https' && !isLoopback) {
+      throw StateError(
+        'O servidor PODOLSKY deve usar HTTPS fora do próprio dispositivo.',
       );
     }
 
