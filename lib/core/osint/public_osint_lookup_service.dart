@@ -159,15 +159,18 @@ class PublicOsintLookupService {
   bool _isPrivateOrReserved(InternetAddress address) {
     final bytes = address.rawAddress;
     if (address.type == InternetAddressType.IPv4) {
-      final a = bytes[0], b = bytes[1];
-      return a == 0 || a == 10 || a == 127 ||
+      final a = bytes[0], b = bytes[1], c = bytes[2];
+      return a == 0 || a == 10 || a == 127 || a >= 224 ||
+          (a == 100 && b >= 64 && b <= 127) ||
           (a == 169 && b == 254) ||
           (a == 172 && b >= 16 && b <= 31) ||
-          (a == 192 && b == 168) ||
-          (a >= 224);
+          (a == 192 && (b == 0 || b == 168)) ||
+          (a == 198 && (b == 18 || b == 19 || (b == 51 && c == 100))) ||
+          (a == 203 && b == 0 && c == 113);
     }
     final allZero = bytes.every((byte) => byte == 0);
-    final loopback = allZero && bytes.last == 1;
+    final loopback = bytes.take(bytes.length - 1).every((byte) => byte == 0) &&
+        bytes.last == 1;
     final uniqueLocal = (bytes[0] & 0xfe) == 0xfc;
     final linkLocal = bytes[0] == 0xfe && (bytes[1] & 0xc0) == 0x80;
     return allZero || loopback || uniqueLocal || linkLocal;
