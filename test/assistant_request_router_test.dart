@@ -4,12 +4,12 @@ import 'package:podolsky/core/assistant/assistant_request.dart';
 void main() {
   const router = AssistantRequestRouter();
 
-  test('uses local model for a general question', () {
+  test('routes a general question to cloud AI', () {
     final plan = router.plan(
       const AssistantRequest(text: 'Explica o que é programação.'),
     );
 
-    expect(plan.provider, AssistantProvider.local);
+    expect(plan.provider, AssistantProvider.cloud);
   });
 
   test('uses web for a question that asks for current information', () {
@@ -40,6 +40,6 @@ void main() {
       ),
     );
 
-    expect(plan.provider, AssistantProvider.local);
+    expect(plan.provider, AssistantProvider.cloud);
   });
 }
