@@ -573,9 +573,10 @@ class _AssistantHomePageState extends State<AssistantHomePage>
           'transcreve texto legível e separa factos visuais de hipóteses. '
           'Não identifiques pessoas, não infiras atributos sensíveis e não inventes '
           'localizações, datas, autoria ou origem. Não afirmes ter feito pesquisa reversa.';
+      final sanitizedBytes = _imageMetadataService.sanitizeForCloudUpload(bytes);
       final result = await _cloudService.analyzeImage(
-        imageBytes: bytes,
-        mimeType: _imageMimeType(image),
+        imageBytes: sanitizedBytes,
+        mimeType: 'image/jpeg',
         prompt: visualPrompt,
       );
       final combined = '${result.text}\n\n$metadata\n\n'
