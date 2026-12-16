@@ -46,7 +46,7 @@ class OsintImageMetadataService {
           final signedLat = latRef == 'S' ? -lat : lat;
           final signedLon = lonRef == 'W' ? -lon : lon;
           result['GPS'] =
-              '\${signedLat.toStringAsFixed(6)}, \${signedLon.toStringAsFixed(6)}';
+              '${signedLat.toStringAsFixed(6)}, ${signedLon.toStringAsFixed(6)}';
           result['Aviso GPS'] =
               'Estas coordenadas podem revelar onde a fotografia foi captada. Confirma antes de partilhar o relatório.';
         } else {
@@ -68,10 +68,10 @@ class OsintImageMetadataService {
 
   String createReport(Uint8List bytes) {
     final fields = extract(bytes);
-    final lines = fields.entries.map((entry) => '\${entry.key}: \${entry.value}');
+    final lines = fields.entries.map((entry) => '${entry.key}: ${entry.value}');
     return 'ANÁLISE LOCAL DE FOTOGRAFIA\n'
         'A imagem foi analisada no dispositivo. O ficheiro não foi enviado para um servidor.\n\n'
-        '\${lines.join('\n')}\n\n'
+        '${lines.join('\n')}\n\n'
         'Limitação: EXIF pode estar ausente, editado ou removido por aplicações. '
         'A data e o dispositivo registados não provam, por si só, a autenticidade ou o local real.';
   }
