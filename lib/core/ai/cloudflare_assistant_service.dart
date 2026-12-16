@@ -58,10 +58,10 @@ class CloudflareAssistantService implements AssistantProviderService {
             'visuais nem um URL público, explica que não consegues ver a imagem e não '
             'inventes uma análise visual ou uma pesquisa reversa.',
       },
-      ...history.take(6).map((item) => {
+      ...history.take(10).map((item) => {
         'role': item.role,
-        'content': item.content.length > 350
-            ? item.content.substring(item.content.length - 350)
+        'content': item.content.length > 1000
+            ? item.content.substring(item.content.length - 1000)
             : item.content,
       }),
       {'role': 'user', 'content': prompt},
