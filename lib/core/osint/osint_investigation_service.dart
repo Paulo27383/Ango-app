@@ -51,11 +51,15 @@ class OsintInvestigationService {
       }
     }
 
+    final collectedAt = DateTime.now().toUtc().toIso8601String();
     return AssistantReply(
       text: 'RELATÓRIO OSINT — ${plan.subject}\n'
+          'Recolhido em (UTC): $collectedAt\n'
+          'Método: pesquisa Web pública; para domínios, também RDAP e DNS.\n'
           '${plan.scope}\n\n'
           'Pesquisas públicas executadas: ${plan.queries.length}. '
-          'As correspondências são pistas para verificação, não prova de identidade.\n\n'
+          'Confiança inicial: baixa até confirmação independente em fontes distintas. '
+          'Uma correspondência de nome não prova identidade.\n\n'
           '${reports.join('\n\n────────────────────\n\n')}',
       sources: sources.toList(growable: false),
     );
