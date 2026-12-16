@@ -150,3 +150,10 @@ No Release is authorized merely because CI passes.
 - Public DNS/RDAP domain and IP lookups are implemented. The current branch now adds image selection, explicit cloud-upload consent, Cloudflare vision analysis and local-only EXIF extraction. Reverse-image search, broad social-network cross-referencing, and creator server authentication remain unimplemented.
 - Cloudflare Worker runtime secret PODOLSKY_API_TOKEN still requires private verification in Cloudflare settings.
 - Local language-model runtime, model metadata, downloader/installer, package dependency, and NDK-specific release setup have been removed from the feature branch.
+
+
+## Context continuity — initial implementation
+
+- The Android client keeps the full conversation history locally and now sends up to 10 recent messages to cloud inference, retaining up to 1,000 trailing characters per message.
+- The system instruction explicitly asks the assistant to preserve the active objective and prior decisions across turns.
+- This is bounded conversational context, not cloud-persistent project memory. Cloud memory must wait for server-verified owner/account identity and provisioned persistent storage; a client-provided memory ID alone is not authorization.
