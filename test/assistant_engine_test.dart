@@ -31,7 +31,7 @@ class _FakeService implements AssistantProviderService {
 
 void main() {
   test('uses web for fresh questions and returns its answer', () async {
-    final remote = _FakeService(const AssistantReply(text: 'local'));
+    final remote = _FakeService(const AssistantReply(text: 'search result'));
     final web = _FakeService(const AssistantReply(text: 'web answer'));
 
     final engine = AssistantEngine(
@@ -80,7 +80,7 @@ void main() {
   });
 
   test('passes recent conversation context to the remote provider', () async {
-    final remote = _FakeService(const AssistantReply(text: 'local answer'));
+    final remote = _FakeService(const AssistantReply(text: 'remote answer'));
     final web = _FakeService(const AssistantReply(text: 'web answer'));
 
     final engine = AssistantEngine(
@@ -156,7 +156,7 @@ void main() {
   });
 
   test('falls back to remote service when web is unavailable', () async {
-    final remote = _FakeService(const AssistantReply(text: 'offline answer'));
+    final remote = _FakeService(const AssistantReply(text: 'remote fallback answer'));
     final web = _FakeService(
       const AssistantReply(text: ''),
       shouldFail: true,
