@@ -9,8 +9,7 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'core/agent/android_agent_service.dart';
-import 'core/ai/local_llama_service.dart';
-import 'core/ai/local_model_installer.dart';
+import 'core/ai/remote_assistant_service.dart';
 import 'core/assistant/assistant_engine.dart';
 import 'core/assistant/assistant_request.dart';
 import 'core/memory/conversation_store.dart';
@@ -63,8 +62,7 @@ class AssistantHomePage extends StatefulWidget {
 class _AssistantHomePageState extends State<AssistantHomePage>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  late final LocalModelInstaller _installer;
-  late final LocalLlamaService _localService;
+  late final RemoteAssistantService _remoteService;
   late final DuckDuckGoSearchService _webService;
   late final AssistantEngine _engine;
 
@@ -76,12 +74,9 @@ class _AssistantHomePageState extends State<AssistantHomePage>
 
   AssistantState _state = AssistantState.idle;
   List<ConversationMessage> _messages = [];
-  String _modelStatus = 'A verificar modelo local…';
-  bool _modelReady = false;
   bool _busy = false;
   bool _speechReady = false;
   bool _ttsSpeaking = false;
-  double? _downloadProgress;
 
   @override
   void initState() {
@@ -90,19 +85,16 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       vsync: this,
       duration: const Duration(milliseconds: 2400),
     )..repeat();
-    _installer = LocalModelInstaller();
-    _localService = LocalLlamaService();
+    _remoteService = RemoteAssistantService();
     _webService = DuckDuckGoSearchService();
     _engine = AssistantEngine(
       router: const AssistantRequestRouter(),
-      localService: _localService,
+      remoteService: _remoteService,
       webService: _webService,
     );
     if (widget.initializeDeviceServices) {
       unawaited(_loadHistory());
-      unawaited(_checkLocalModel());
     } else {
-      _modelStatus = 'Serviços do dispositivo desativados no teste';
     }
     if (widget.initializeDeviceServices) {
       _tts.setCompletionHandler(() {
@@ -120,7 +112,9 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       if (mounted) setState(() => _messages = history);
     } catch (error) {
       if (mounted) {
-        setState(() => _modelStatus = 'Memória local indisponível: $error');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Memória local indisponível: $error')),
+        );
       }
     }
   }
@@ -141,36 +135,11 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     }
   }
 
-  Future<void> _checkLocalModel() async {
-    try {
-      final installed = await _installer.isInstalled();
-      if (!installed) {
-        if (mounted) {
-          setState(() => _modelStatus = 'Modelo local não instalado');
-        }
-        return;
-      }
-      await _localService.load((await _installer.modelFile()).path);
-      if (mounted) {
-        setState(() {
-          _modelReady = true;
-          _modelStatus = 'Modelo local pronto';
-        });
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() => _modelStatus = 'Falha ao carregar o modelo: $error');
-      }
-    }
-  }
-
   @override
   void dispose() {
     _controller.dispose();
     _messageController.dispose();
-    _installer.dispose();
     _webService.dispose();
-    unawaited(_localService.unload());
     if (widget.initializeDeviceServices) {
       if (_speechReady) unawaited(_speech.stop());
       if (_ttsSpeaking) unawaited(_tts.stop());
@@ -193,114 +162,6 @@ class _AssistantHomePageState extends State<AssistantHomePage>
   }
 
   Future<bool> _hasInternet() => NetworkAccess.isAvailable();
-
-  Future<void> _installModel() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Instalar cérebro local'),
-        content: const Text(
-          'O SmolLM2 360M Q2_K ocupa aproximadamente 219 MB. '
-          'Podes instalar por Wi-Fi ou por dados móveis. '
-          'Se estiveres a usar dados móveis, a aplicação pedirá uma confirmação '
-          'adicional antes de transferir o ficheiro.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Continuar'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    var allowMobileData = false;
-    try {
-      final transports = await NetworkAccess.current();
-      if (!mounted) return;
-      if (!NetworkAccess.hasInternetTransport(transports)) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Sem ligação. Liga o Wi-Fi ou os dados móveis e tenta novamente.'),
-          ),
-        );
-        return;
-      }
-      if (NetworkAccess.hasMobileData(transports) &&
-          !NetworkAccess.hasWifi(transports)) {
-        final mobileConfirmed = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Usar dados móveis?'),
-            content: const Text(
-              'O modelo tem cerca de 219 MB. A transferência pode consumir '
-              'aproximadamente 219 MB do teu pacote de Internet móvel. '
-              'Confirma apenas se aceitas esse consumo.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancelar'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Aceitar 219 MB'),
-              ),
-            ],
-          ),
-        );
-        if (mobileConfirmed != true) return;
-        allowMobileData = true;
-      }
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível verificar a ligação. Download bloqueado.'),
-        ),
-      );
-      return;
-    }
-
-    setState(() {
-      _busy = true;
-      _downloadProgress = 0;
-      _modelStatus = 'A descarregar modelo…';
-    });
-
-    try {
-      final file = await _installer.install(
-        onProgress: (progress) {
-          if (mounted) setState(() => _downloadProgress = progress);
-        },
-        allowMobileData: allowMobileData,
-      );
-      await _localService.load(file.path);
-      if (!mounted) return;
-      setState(() {
-        _modelReady = true;
-        _modelStatus = 'Modelo local pronto';
-        _downloadProgress = null;
-        _busy = false;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Modelo instalado e carregado.')),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _modelStatus = 'Falha na instalação: $error';
-        _downloadProgress = null;
-        _busy = false;
-      });
-    }
-  }
 
   Future<bool> _confirmAction(AndroidActionProposal proposal) async {
     return await showDialog<bool>(
@@ -433,7 +294,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'A pesquisa online não ficou disponível; foi usada a resposta local.',
+              'A pesquisa online não ficou disponível; apresenta-se a lista de resultados sem síntese da IA.',
             ),
           ),
         );
@@ -610,25 +471,18 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                 style: TextStyle(letterSpacing: 2, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 14),
-              Text(_modelStatus, style: const TextStyle(color: Color(0xFFB7C8DA))),
-              if (_downloadProgress != null) ...[
-                const SizedBox(height: 12),
-                LinearProgressIndicator(value: _downloadProgress),
-                const SizedBox(height: 4),
-                Text('${(_downloadProgress! * 100).toStringAsFixed(0)}%'),
-              ],
-              const SizedBox(height: 14),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.download_rounded),
-                title: Text(_modelReady ? 'Modelo instalado' : 'Instalar modelo local'),
-                subtitle: const Text('SmolLM2 360M Instruct · cerca de 219 MB'),
-                enabled: !_busy && !_modelReady,
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _installModel();
-                },
+              Text(
+                _remoteService.isReady
+                    ? 'Motor remoto configurado'
+                    : 'Motor de IA ainda não configurado',
+                style: const TextStyle(color: Color(0xFFB7C8DA)),
               ),
+              const SizedBox(height: 8),
+              const Text(
+                'A aplicação não descarrega modelos. A inteligência depende de um servidor PODOLSKY compatível, configurado sem expor chaves secretas no código.',
+                style: TextStyle(fontSize: 12, color: Color(0xFF8292A8)),
+              ),
+              const SizedBox(height: 12),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.delete_outline),
@@ -640,9 +494,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                 },
               ),
               const Text(
-                'O reconhecimento de voz usa o serviço do Android e pode enviar áudio '
-                'para reconhecimento online, consumindo dados móveis. A síntese de voz '
-                'depende da voz instalada e pode funcionar offline ou online.',
+                'O reconhecimento de voz usa o serviço disponibilizado pelo Android e pode consumir dados móveis. A síntese de voz depende da voz instalada no telefone.',
                 style: TextStyle(fontSize: 12, color: Color(0xFF8292A8)),
               ),
             ],
@@ -670,7 +522,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
           children: [
             SelectableText(
               message.content,
-              style: const TextStyle(height: 1.45, fontSize: 14),
+              style: const TextStyle(height: 1.45, fontSize: 16),
             ),
             if (message.sources.isNotEmpty) ...[
               const SizedBox(height: 10),
