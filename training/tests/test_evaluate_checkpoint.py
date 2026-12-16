@@ -36,3 +36,13 @@ def test_load_cases_rejects_empty_set(tmp_path):
     path.write_text("\n", encoding="utf-8")
     with pytest.raises(ValueError, match="empty"):
         load_cases(path)
+
+
+def test_portuguese_angola_core_suite_is_present_and_diverse():
+    suite = Path(__file__).resolve().parents[1] / "evaluation" / "pt-AO-core.jsonl"
+    cases = load_cases(suite)
+    assert len(cases) >= 12
+    assert all(item["language"] == "pt-AO" for item in cases)
+    assert {"privacidade", "segurança", "honestidade"}.issubset(
+        {item["category"] for item in cases}
+    )
