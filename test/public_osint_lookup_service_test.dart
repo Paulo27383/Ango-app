@@ -15,10 +15,16 @@ void main() {
       }
       if (request.url.host == 'dns.google') {
         final type = request.url.queryParameters['type'];
-        final record = switch (type) {
+        final name = request.url.queryParameters['name'];
+        final record = name == '_dmarc.example.com'
+            ? 'v=DMARC1; p=reject'
+            : switch (type) {
           'A' => '93.184.216.34',
           'AAAA' => '2606:2800:220:1:248:1893:25c8:1946',
+          'CNAME' => 'alias.example.com.',
           'MX' => '10 mail.example.com.',
+          'TXT' => 'v=spf1 -all',
+          'CAA' => '0 issue letsencrypt.org',
           _ => 'ns1.example.com.',
         };
         return http.Response(
@@ -58,7 +64,10 @@ void main() {
     expect(result.text, contains('Certificados públicos'));
     expect(result.text, contains('Example CA'));
     expect(result.text, contains('Política DMARC'));
-    expect(result.text, contains('SPF:'));
+    expect(result.text, contains('SPF: v=spf1 -all'));
+    expect(result.text, contains('v=DMARC1; p=reject'));
+    expect(result.text, contains('alias.example.com.'));
+    expect(result.text, contains('letsencrypt.org'));
     service.dispose();
   });
 
