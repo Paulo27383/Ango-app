@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;
+import 'package:http/http.dart' as http;\nimport 'package:http_parser/http_parser.dart';
 
 /// Optional reverse-image lookup. The image is sent only after the UI has
 /// obtained explicit consent for this individual search.
@@ -61,10 +61,10 @@ class ReverseImageSearchService {
     return _formatReport(data);
   }
 
-  http.MediaType _parseMime(String mimeType) {
+  MediaType _parseMime(String mimeType) {
     final parts = mimeType.split('/');
-    if (parts.length != 2) return http.MediaType('application', 'octet-stream');
-    return http.MediaType(parts[0], parts[1]);
+    if (parts.length != 2) return MediaType('application', 'octet-stream');
+    return MediaType(parts[0], parts[1]);
   }
 
   String _formatReport(Map<String, dynamic> data) {
