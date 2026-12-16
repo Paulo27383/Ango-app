@@ -60,3 +60,16 @@ A preparação LoRA está em `training/`. Só devem entrar exemplos aprovados, c
 - `.github/workflows/flutter-validation.yml` executa pub get, análise estática e testes na branch de desenvolvimento.
 - `.github/workflows/android-release.yml` é manual e gera uma única APK Release depois de análise e testes aprovados.
 - Não iniciar a Release enquanto a validação não estiver verde e o servidor de inferência não estiver configurado.
+
+## Estado do cérebro na nuvem
+
+A etapa de treino do Transformer foi saltada. O backend agora usa uma interface neutra
+de fornecedor, mas nenhum motor de inferência está configurado ou activo. Por isso,
+`GET /health` distingue a API disponível do cérebro indisponível, e o chat responde
+HTTP 503 até existir um fornecedor real aprovado. Não há respostas geradas por pesos
+aleatórios.
+
+As sessões do servidor emitem apenas identificadores temporários; não guardam o texto
+das conversas. A memória tem apenas um esquema com consentimento e expiração, sem
+base de dados nem persistência activa. Nenhum serviço pago foi activado e nada foi
+publicado. Ver `server/README.md` e `server/CLOUD_BRAIN_ARCHITECTURE.md`.
