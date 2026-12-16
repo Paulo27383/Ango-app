@@ -1,28 +1,31 @@
-# PODOLSKY
+# PODOLSKY AI
 
-Assistente Android híbrido: experiência local para tarefas básicas e pesquisa na Internet para informação atualizada.
+Assistente Android Flutter com uma única interface de conversa e inferência exclusivamente na nuvem através de Cloudflare Workers AI.
 
-## Direção do projeto
+## Funcionalidades
 
-- Flutter + Dart para a aplicação Android.
-- Interface minimalista com ondas flutuantes animadas no centro.
-- Estados visuais distintos: inativo, a ouvir, a pensar e a responder.
-- Poucos controlos: voz, texto e definições.
-- Pesquisa Web apenas quando necessária; não enviar conversas completas nem dados pessoais por omissão.
-- Modelo local opcional, descarregado apenas após ação explícita do utilizador.
-- Compilação Android Release através do GitHub Actions.
+- Conversa com o cérebro Cloudflare AI.
+- Pesquisa Web pública quando necessária, com fontes.
+- Ferramentas OSINT públicas para domínios, IPs e nomes de utilizador.
+- Análise visual de imagens após consentimento explícito.
+- Extração local de metadados EXIF antes do envio da imagem sanitizada.
+- Histórico de conversas guardado no telefone.
+- Entrada e saída de voz através dos serviços Android.
 
-## Estado
+## Arquitetura
 
-Este é o início limpo do projeto. A primeira etapa prepara a aplicação e o pipeline de compilação. Voz real, pesquisa Web integrada, modelo local e ações Android serão implementados e testados em etapas separadas.
+- **Aplicação:** Flutter + Dart para Android.
+- **IA:** exclusivamente Cloudflare Workers AI; sem modelo local, sem instalador de modelos e sem fallback pago.
+- **Credenciais:** token de acesso guardado no armazenamento protegido do Android.
+- **Release:** compilação Android Release através do GitHub Actions.
 
-## Compilar localmente
+A quota gratuita do Workers AI é limitada. Quando o serviço estiver indisponível ou a quota terminar, a aplicação informa a falha e não muda para um modelo local nem para um fornecedor pago.
 
-Depois de gerar a estrutura Android com Flutter:
+## Compilar
 
 ```bash
 flutter pub get
+flutter analyze
+flutter test
 flutter build apk --release
-```
-
-O APK de release fica em `build/app/outputs/flutter-apk/`.
+``
