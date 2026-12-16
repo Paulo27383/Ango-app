@@ -44,6 +44,13 @@ Na conversa:
 
 Estes comandos executam pesquisas em páginas públicas e apresentam as fontes. Uma correspondência de nome não prova que duas contas pertencem à mesma pessoa. A pesquisa por descrição de imagem não é pesquisa reversa de imagem: carregamento de fotografias, comparação de hashes/visuais e leitura EXIF ainda estão por implementar. Não são pesquisados perfis privados nem contornados controlos de acesso.
 
+## Avaliação de raciocínio composicional
+
+- `training/evaluation/pt-AO-compositional.jsonl` contém casos reservados que exigem combinar várias condições, cálculos ou limites de segurança.
+- Estes casos são mantidos separados do corpus de treino e da avaliação base; os testes verificam IDs e prompts distintos.
+- O relatório do avaliador regista respostas para revisão humana. Não atribui uma pontuação automática de inteligência nem prova generalização.
+- Uma melhoria só deve ser aceite depois de comparar checkpoints com o mesmo conjunto reservado, rever exactidão, segurança, clareza e português de Angola, e documentar erros.
+
 ## Treino e melhoria do modelo
 
 A preparação LoRA está em `training/`. Só devem entrar exemplos aprovados, com consentimento e proveniência. O treino exige GPU externa; o telefone não treina o modelo.
