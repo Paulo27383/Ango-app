@@ -231,8 +231,8 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     final contextHistory = _messages
         .where((item) => item.role == 'user' || item.role == 'assistant')
         .toList(growable: false);
-    final recentContext = contextHistory.length > 6
-        ? contextHistory.skip(contextHistory.length - 6)
+    final recentContext = contextHistory.length > 10
+        ? contextHistory.skip(contextHistory.length - 10)
         : contextHistory;
 
     await _saveMessage(
