@@ -43,7 +43,8 @@ jobs:
       - name: Run backend and scratch-training tests
         env:
           PYTHONPATH: server:training:training/scripts
-        run: pytest -q server/tests training/tests
+        run: |
+          pytest -q server/tests training/tests
           python -m json.tool training/schemas/sft-example.schema.json > /dev/null
           python -m json.tool training/schemas/evaluation-case.schema.json > /dev/null
 
