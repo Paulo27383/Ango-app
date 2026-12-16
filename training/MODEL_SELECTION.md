@@ -1,9 +1,7 @@
-# Modelo candidato PODOLSKY
+# PODOLSKY — decisão sobre modelos
 
-Qwen2.5-0.5B-Instruct é o candidato inicial para avaliação em português por declarar suporte multilingue incluindo português e licença Apache 2.0. Não é ainda um modelo treinado pela PODOLSKY. SmolLM2-360M-Instruct permanece candidato comparativo, mas a ficha declara foco primário em inglês.
+A decisão atual é **não utilizar nenhum modelo pré-existente**. Qwen, SmolLM e quaisquer checkpoints externos estão fora da arquitetura do cérebro PODOLSKY.
 
-Fontes:
-- https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
+O projeto implementa o seu próprio decoder Transformer e inicializa todos os pesos aleatoriamente. O ficheiro `training/train_from_scratch.py` é o único pipeline de treino ativo. O antigo caminho de seleção de modelos e LoRA foi retirado.
 
-Decisão final depende de benchmark em português de Angola, memória, latência e qualidade.
+Esta decisão implica começar sem conhecimento linguístico prévio. Será necessário recolher dados autorizados, treinar em GPU e avaliar cuidadosamente antes de esperar respostas úteis. Não há pesos treinados nesta fase.
