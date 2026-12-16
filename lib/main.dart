@@ -253,7 +253,51 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     }
 
     final domainCommand = RegExp(
-      r'^(?:consulta(?:\\s+dns)?|analisa|investiga|verifica)\\s+(?:o\\s+)?dom[ií]nio\\s+([^\\s]+)
+      r'^(?:consulta(?:\s+dns)?|analisa|investiga|verifica)\s+(?:o\s+)?dom[ií]nio\s+([^\s]+)$',
+      caseSensitive: false,
+    ).firstMatch(message.trim());
+    final dnsCommand = RegExp(
+      r'^(?:consulta\s+dns|analisa\s+dns|dns\s+de)\s+([^\s]+)$',
+      caseSensitive: false,
+    ).firstMatch(message.trim());
+    final ipCommand = RegExp(
+      r'^(?:consulta|analisa|investiga|verifica)\s+(?:o\s+)?ip\s+([^\s]+)$',
+      caseSensitive: false,
+    ).firstMatch(message.trim());
+    if (domainCommand != null || dnsCommand != null || ipCommand != null) {
+      try {
+        final result = ipCommand != null
+            ? await _osintService.lookupIp(ipCommand.group(1)!)
+            : await _osintService.lookupDomain(
+                (domainCommand ?? dnsCommand)!.group(1)!,
+              );
+        await _saveMessage(
+          ConversationMessage(
+            role: 'assistant',
+            content: result.text,
+            createdAt: DateTime.now(),
+            sources: result.sources,
+          ),
+        );
+      } catch (error) {
+        await _saveMessage(
+          ConversationMessage(
+            role: 'assistant',
+            content: 'A consulta OSINT não foi concluída: $error',
+            createdAt: DateTime.now(),
+          ),
+        );
+      }
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _state = AssistantState.idle;
+        });
+      }
+      return;
+    }
+
+    final proposal = _agent.propose(message);
     if (proposal != null) {
       try {
         final confirmed = await _confirmAction(proposal);
