@@ -34,12 +34,11 @@ class AssistantPlan {
   final String reason;
 }
 
-/// Selects the smallest data path: only the user's current question is sent
-/// to web search, never the full conversation or local memory.
+/// Sends only the current request to public web search, never the chat history.
 class AssistantRequestRouter {
   const AssistantRequestRouter();
 
-  static const _freshnessTerms = <String>[
+  static const _researchTerms = <String>[
     'hoje',
     'agora',
     'atual',
@@ -55,19 +54,28 @@ class AssistantRequestRouter {
     'pesquisa na internet',
     'procura na internet',
     'pesquisa online',
-    'na web',\n    'pesquisa ',\n    'pesquisar ',\n    'procura ',\n    'procure ',\n    'investiga ',\n    'investigue ',\n    'cruza ',\n    'osint',\n    'fontes públicas',\n    'verifica na internet',
+    'na web',
+    'pesquisa ',
+    'pesquisar ',
+    'procura ',
+    'procure ',
+    'investiga ',
+    'investigue ',
+    'cruza ',
+    'osint',
+    'fontes públicas',
+    'verifica na internet',
   ];
 
   AssistantPlan plan(AssistantRequest request) {
     final normalized = request.text.trim().toLowerCase();
-    final needsFreshInformation =
-        _freshnessTerms.any(normalized.contains);
+    final needsResearch = _researchTerms.any(normalized.contains);
 
-    if (request.allowWebSearch && needsFreshInformation) {
+    if (request.allowWebSearch && needsResearch) {
       final originalQuery = request.text.trim();
       final searchQuery = originalQuery.replaceFirst(
         RegExp(
-          r'^\s*(pesquisa na internet|procura na internet|pesquisa online|na web)\s*[:,-]?\s*(sobre|por|de)?\s*',
+          r'^\s*(pesquisa na internet|procura na internet|pesquisa online|na web|pesquisa|pesquisar|procura|procure|investiga|investigue|cruza|verifica na internet)\s*[:,-]?\s*(sobre|por|de)?\s*',
           caseSensitive: false,
         ),
         '',
@@ -75,14 +83,14 @@ class AssistantRequestRouter {
       return AssistantPlan(
         provider: AssistantProvider.web,
         query: searchQuery.isEmpty ? originalQuery : searchQuery,
-        reason: 'A pergunta depende de informação atualizada.',
+        reason: 'A pergunta pede pesquisa pública ou informação atualizada.',
       );
     }
 
     return AssistantPlan(
       provider: AssistantProvider.local,
       query: request.text.trim(),
-      reason: 'A pergunta pode ser tratada localmente.',
+      reason: 'A pergunta pode ser tratada diretamente pelo assistente.',
     );
   }
 }
