@@ -80,7 +80,7 @@ A implementação disponível na branch `feature/podolsky-own-model-foundation` 
 
 Ainda não está implementado:
 - APIs oficiais autenticadas para redes sociais.
-- Correlação automática de observações entre várias fontes com uma matriz de evidências persistente.
+- Integração do livro de evidências estruturado na interface/relatório OSINT e persistência de matriz de evidências; existe agora uma base testada para agrupar uma alegação de cada vez e assinalar contradições.
 - Extração EXIF completa para HEIC/HEIF, PNG ou outros formatos.
 - Backend de IA remoto publicado e disponível em produção.
 
@@ -89,3 +89,10 @@ Os resultados actuais dependem da indexação do motor de pesquisa, podem estar 
 
 ## Pesquisa reversa de imagem — configuração pendente
 O código cliente e o endpoint autenticado estão implementados e a validação básica do upload/token tem testes automatizados. A integração só funcionará depois de activar a Cloud Vision API, configurar facturação e instalar a chave de conta de serviço no servidor. Os testes ainda não simulam toda a rota HTTP nem substituem uma verificação em ambiente publicado. A chave nunca deve entrar no APK nem no Git. A app pede autorização antes de cada envio. O serviço externo recebe a imagem; a PODOLSKY não a grava em armazenamento persistente. A pesquisa devolve pistas e URLs, não identificação facial nem prova de identidade. O servidor actual ainda usa autenticação partilhada de teste; não publicar a app com esse token embutido.
+
+
+## Livro de evidências estruturado (fundação)
+O módulo `lib/core/osint/osint_evidence_ledger.dart` introduz registos com identificador, chave de alegação, descrição, URL HTTP(S), data de recolha, data observada opcional, polaridade e limitação explícita. A avaliação distingue fonte única, presença em vários hosts e fontes contraditórias. Vários hosts não são tratados como prova de independência, exactidão ou identidade. Alegações diferentes não podem ser misturadas na mesma avaliação. Esta fundação ainda não é uma matriz automática ligada a todos os conectores OSINT.
+
+## Privacidade da pesquisa Web
+A síntese dos resultados Web envia ao motor remoto apenas o texto da pesquisa e os resultados recolhidos; o histórico anterior da conversa não é anexado a esse pedido de síntese. Perguntas normais ao motor remoto continuam a poder usar o contexto recente da conversa para manter continuidade.
