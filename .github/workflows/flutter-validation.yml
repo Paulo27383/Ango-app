@@ -4,7 +4,7 @@ name: PODOLSKY Flutter Validation
 on:
   push:
     branches:
-      - feature/local-model-engine
+      - feature/podolsky-own-model-foundation
   workflow_dispatch:
 
 permissions:
@@ -17,7 +17,7 @@ jobs:
       - name: Checkout feature branch
         uses: actions/checkout@v4
         with:
-          ref: feature/local-model-engine
+          ref: feature/podolsky-own-model-foundation
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
