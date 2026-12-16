@@ -3,6 +3,9 @@ name: PODOLSKY Flutter Validation
 # Manual validation only: this workflow never creates an APK.
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read
