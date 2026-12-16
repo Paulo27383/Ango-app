@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: podolsky-android-release
+  cancel-in-progress: false
+
 jobs:
   build-release:
     runs-on: ubuntu-latest
@@ -114,8 +118,23 @@ jobs:
       - name: Run automated tests
         run: flutter test
 
+      - name: Verify remote inference endpoint configuration
+        env:
+          PODOLSKY_API_BASE_URL: ${{ secrets.PODOLSKY_API_BASE_URL }}
+        run: |
+          if [ -z "$PODOLSKY_API_BASE_URL" ]; then
+            echo "PODOLSKY_API_BASE_URL secret is required. Release blocked to prevent a non-functional APK."
+            exit 1
+          fi
+
       - name: Build universal Android APK (release)
-        run: flutter build apk --release
+        env:
+          PODOLSKY_API_BASE_URL: ${{ secrets.PODOLSKY_API_BASE_URL }}
+          PODOLSKY_MODEL: ${{ vars.PODOLSKY_MODEL }}
+        run: |
+          flutter build apk --release \
+            --dart-define=PODOLSKY_API_BASE_URL="$PODOLSKY_API_BASE_URL" \
+            --dart-define=PODOLSKY_MODEL="${PODOLSKY_MODEL:-podolsky}"
 
       - name: Verify APK and prepare an extractable package
         shell: bash
