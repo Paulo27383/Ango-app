@@ -26,12 +26,6 @@ jobs:
           python-version: '3.11'
           cache: pip
 
-      - name: Install CPU-only training dependencies
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
-          python -m pip install -r training/requirements.txt
-
       - name: Assemble approved training corpus
         run: |
           set -euo pipefail
@@ -39,12 +33,19 @@ jobs:
           cat training/data/seed_pt_ao.jsonl training/data/curriculum_pt_ao_v1.jsonl training/data/curriculum_pt_ao_v2_1000.jsonl > /tmp/podolsky-data/approved-pt-ao.jsonl
           test "$(wc -l < /tmp/podolsky-data/approved-pt-ao.jsonl)" -ge 1000
 
+      - name: Install CPU-only training dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install -r training/requirements.txt
+
       - name: Train a tiny from-scratch experiment
         run: |
           python training/train_from_scratch.py \
             --dataset /tmp/podolsky-data/approved-pt-ao.jsonl \
             --output artifacts/podolsky-scratch-experiment.pt \
             --steps 20 \
+            --seed 42 \
             --batch-size 2 \
             --eval-interval 10 \
             --eval-batches 1 \
@@ -59,6 +60,28 @@ jobs:
             --output artifacts/compositional-review.jsonl \
             --max-new-tokens 24 \
             --temperature 0
+
+      - name: Verify checkpoint and held-out report integrity
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import torch
+
+          checkpoint = torch.load("artifacts/podolsky-scratch-experiment.pt", map_location="cpu", weights_only=True)
+          metadata = checkpoint.get("metadata", {})
+          assert checkpoint.get("format") == "podolsky-scratch-v1"
+          assert metadata.get("initialization") == "random"
+          assert metadata.get("pretrained_weights") is False
+          assert metadata.get("steps_requested") == 20
+          report = Path("artifacts/compositional-review.jsonl")
+          rows = [json.loads(line) for line in report.read_text(encoding="utf-8").splitlines() if line.strip()]
+          expected = [json.loads(line)["id"] for line in Path("training/evaluation/pt-AO-compositional.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+          assert len(rows) == 16, f"Expected 16 review rows, got {len(rows)}"
+          assert [row["id"] for row in rows] == expected
+          assert all(row.get("human_review") == "pending" for row in rows)
+          print("Checkpoint provenance and all 16 held-out report rows verified.")
+          PY
 
       - name: Record artifact checksums and experiment limits
         run: |
