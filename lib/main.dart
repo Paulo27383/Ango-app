@@ -16,6 +16,7 @@ import 'core/assistant/assistant_request.dart';
 import 'core/memory/conversation_store.dart';
 import 'core/network/network_access.dart';
 import 'features/osint/osint_workspace_page.dart';
+import 'features/memory/memory_workspace_page.dart';
 import 'core/osint/osint_investigation_service.dart';
 import 'core/osint/osint_image_metadata_service.dart';
 import 'core/osint/reverse_image_search_service.dart';
@@ -865,6 +866,15 @@ class _AssistantHomePageState extends State<AssistantHomePage>
                           ),
                         ),
                         icon: const Icon(Icons.travel_explore_rounded),
+                      ),
+                      IconButton(
+                        tooltip: 'Memória aprovada',
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const MemoryWorkspacePage(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.lock_outline_rounded),
                       ),
                       IconButton(
                         tooltip: 'Definições',
