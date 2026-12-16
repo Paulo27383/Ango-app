@@ -31,6 +31,10 @@ jobs:
 
       - name: Validate Python server and training syntax
         run: python3 -m py_compile server/app/main.py training/scripts/train_lora.py
+      - name: Test reverse image upload validation
+        run: |
+          python3 -m pip install pytest
+          PYTHONPATH=server python3 -m pytest -q server/tests
 
       - name: Resolve dependencies
         run: flutter pub get
