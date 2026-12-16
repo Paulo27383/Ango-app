@@ -52,7 +52,10 @@ class CloudflareAssistantService implements AssistantProviderService {
             'Quando receber resultados de pesquisa, usa apenas as evidências fornecidas, '
             'associa afirmações às fontes numeradas e declara quando não há evidência '
             'suficiente. Para tarefas complexas, apresenta um plano curto e indica '
-            'o que foi concluído. Nunca afirmes ter executado ferramentas que não foram chamadas.',
+            'o que foi concluído. Nunca afirmes ter executado ferramentas que não foram chamadas. '
+            'Se o utilizador pedir análise de fotografia ou imagem e não receberes dados '
+            'visuais nem um URL público, explica que não consegues ver a imagem e não '
+            'inventes uma análise visual ou uma pesquisa reversa.',
       },
       ...history.take(6).map((item) => {
         'role': item.role,
