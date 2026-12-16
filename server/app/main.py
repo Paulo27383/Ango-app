@@ -89,7 +89,9 @@ def chat(request: ChatRequest) -> dict[str, Any]:
     conversation = "\n".join(
         f"{message.role.upper()}: {message.content.strip()}" for message in request.messages
     ) + "\nASSISTANT:"
-    input_ids = torch.tensor([tokenizer.encode(conversation, add_bos=True)], dtype=torch.long)
+    encoded_prompt = tokenizer.encode(conversation, add_bos=True)
+    encoded_prompt = encoded_prompt[-model.config.max_seq_len:]
+    input_ids = torch.tensor([encoded_prompt], dtype=torch.long)
     with torch.inference_mode():
         generated = model.generate(
             input_ids,
