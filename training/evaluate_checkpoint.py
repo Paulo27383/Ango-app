@@ -62,6 +62,13 @@ def main() -> None:
     model.eval()
     tokenizer = ByteTokenizer()
     cases = load_cases(args.cases)
+    checkpoint_sha256 = __import__("hashlib").sha256(args.checkpoint.read_bytes()).hexdigest()
+    checkpoint_provenance = {
+        "training_examples": metadata.get("training_examples"),
+        "seed": metadata.get("seed"),
+        "best_step": metadata.get("best_step"),
+        "best_validation_loss": metadata.get("best_validation_loss"),
+    }
     args.output.parent.mkdir(parents=True, exist_ok=True)
 
     with args.output.open("w", encoding="utf-8") as output_file:
@@ -86,7 +93,8 @@ def main() -> None:
                 "must_not": case.get("must_not", []),
                 "generated_answer": answer,
                 "human_review": "pending",
-                "checkpoint_sha256": __import__("hashlib").sha256(args.checkpoint.read_bytes()).hexdigest(),
+                "checkpoint_sha256": checkpoint_sha256,
+                "checkpoint_provenance": checkpoint_provenance,
             }
             output_file.write(json.dumps(result, ensure_ascii=False) + "\n")
     print(f"Generated {len(cases)} review cases: {args.output}")
