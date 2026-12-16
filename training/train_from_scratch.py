@@ -154,6 +154,11 @@ def estimate_loss(model, train_data, validation_data, config, batch_size, batche
     return results
 
 
+def validation_improved(current: float, best: float, min_delta: float) -> bool:
+    """Return whether validation loss beats the best score by the required margin."""
+    return current < best - min_delta
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset", type=Path, required=True)
@@ -166,13 +171,17 @@ def main() -> None:
     parser.add_argument("--validation-fraction", type=float, default=0.1)
     parser.add_argument("--eval-interval", type=int, default=100)
     parser.add_argument("--eval-batches", type=int, default=10)
+    parser.add_argument("--patience", type=int, default=8)
+    parser.add_argument("--min-delta", type=float, default=0.001)
     args = parser.parse_args()
     if args.steps < 1 or args.batch_size < 1 or args.learning_rate <= 0:
         parser.error("steps, batch-size and learning-rate must be positive.")
     if not 0.05 <= args.validation_fraction <= 0.4:
         parser.error("validation-fraction must be between 0.05 and 0.4.")
-    if args.eval_interval < 1 or args.eval_batches < 1:
-        parser.error("eval-interval and eval-batches must be positive.")
+    if args.eval_interval < 1 or args.eval_batches < 1 or args.patience < 1:
+        parser.error("eval-interval, eval-batches and patience must be positive.")
+    if args.min_delta < 0:
+        parser.error("min-delta must be non-negative.")
 
     random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -205,6 +214,11 @@ def main() -> None:
     model = PodolskyDecoder(config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=0.1)
     history = []
+    best_validation_loss = float("inf")
+    best_step = 0
+    best_state_dict = None
+    evaluations_without_improvement = 0
+    stopped_early = False
     model.train()
     for step in range(1, args.steps + 1):
         batch_x, batch_y = sample_batch(
@@ -222,14 +236,36 @@ def main() -> None:
                 model, train_data, validation_data, config,
                 args.batch_size, args.eval_batches, device
             )
+            improved = validation_improved(
+                metrics["validation"], best_validation_loss, args.min_delta
+            )
             metrics["step"] = step
+            metrics["is_best"] = improved
             history.append(metrics)
+            if improved:
+                best_validation_loss = metrics["validation"]
+                best_step = step
+                best_state_dict = {
+                    name: value.detach().cpu().clone()
+                    for name, value in model.state_dict().items()
+                }
+                evaluations_without_improvement = 0
+            else:
+                evaluations_without_improvement += 1
             print(
                 f"step={step}/{args.steps} "
                 f"train_loss={metrics['train']:.4f} "
-                f"validation_loss={metrics['validation']:.4f}"
+                f"validation_loss={metrics['validation']:.4f} "
+                f"best_step={best_step}"
             )
+            if evaluations_without_improvement >= args.patience:
+                stopped_early = True
+                print(f"early_stopping=patience_{args.patience}")
+                break
 
+    if best_state_dict is None:
+        raise RuntimeError("No valid checkpoint state was selected.")
+    model.load_state_dict(best_state_dict, strict=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     torch.save(
         {
@@ -244,7 +280,12 @@ def main() -> None:
                 "validation_examples": len(validation_examples),
                 "dataset_sha256": dataset_sha256,
                 "seed": args.seed,
-                "steps": args.steps,
+                "steps_requested": args.steps,
+                "best_step": best_step,
+                "best_validation_loss": best_validation_loss,
+                "early_stopping_patience": args.patience,
+                "early_stopped": stopped_early,
+                "min_delta": args.min_delta,
                 "validation_fraction": args.validation_fraction,
                 "split_strategy": "topic_grouped_no_overlap",
                 "training_topics": training_topics,
