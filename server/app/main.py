@@ -13,6 +13,8 @@ from app.brain_provider import (
     build_provider,
 )
 from app.image_validation import ImageValidationError, validate_image
+from app.memory import MemoryCandidate
+from app.osint import OSINTAnalysisRequest, analyze_evidence
 from app.sessions import SessionCreate, new_session_receipt
 
 API_TOKEN = os.getenv("PODOLSKY_API_TOKEN", "")
@@ -33,6 +35,15 @@ if origins:
 class Message(BaseModel):
     role: Literal["system", "user", "assistant"]
     content: str = Field(min_length=1, max_length=12000)
+
+
+class WebSearchRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=300)
+    max_results: int = Field(default=5, ge=1, le=10)
+
+
+class LearningBatchRequest(BaseModel):
+    examples: list[MemoryCandidate] = Field(min_length=10, max_length=100)
 
 
 class ChatRequest(BaseModel):
@@ -62,6 +73,9 @@ def health():
         "model_training": "skipped",
         "conversation_persistence": "disabled",
         "memory_persistence": "disabled",
+        "web_search": "not_configured",
+        "osint_analysis": "available_for_user_supplied_public_evidence",
+        "reverse_image_search": "requires_external_provider_credentials",
     }
 
 
@@ -107,6 +121,43 @@ def chat(request: ChatRequest) -> dict[str, Any]:
             "message": {"role": "assistant", "content": answer},
             "finish_reason": "stop",
         }],
+    }
+
+
+@app.post("/v1/osint/analyze", dependencies=[Depends(authenticate)])
+def analyze_osint(request: OSINTAnalysisRequest) -> dict[str, Any]:
+    """Compare provenance and contradictions in public evidence supplied by the user."""
+    return analyze_evidence(request.evidence)
+
+
+@app.post("/v1/web/search", dependencies=[Depends(authenticate)])
+def web_search(request: WebSearchRequest) -> dict[str, Any]:
+    # Explicitly fail closed until a search provider is configured.
+    raise HTTPException(
+        status_code=503,
+        detail="Web search is not configured. No search was performed.",
+    )
+
+
+@app.post("/v1/learning/candidates/validate", dependencies=[Depends(authenticate)])
+def validate_learning_batch(request: LearningBatchRequest) -> dict[str, Any]:
+    # Validate a consented batch without storing it or starting training.
+    unique = {
+        (item.content.strip().casefold(), item.source.strip().casefold())
+        for item in request.examples
+    }
+    if len(unique) < 10:
+        raise HTTPException(
+            status_code=400,
+            detail="At least 10 distinct consented examples are required.",
+        )
+    return {
+        "received": len(request.examples),
+        "distinct_examples": len(unique),
+        "eligible_for_manual_review": True,
+        "training_started": False,
+        "persistence": "disabled",
+        "note": "Validation only; no examples were stored or used for training.",
     }
 
 
