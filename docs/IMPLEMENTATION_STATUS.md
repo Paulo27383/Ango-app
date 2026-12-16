@@ -28,7 +28,7 @@ Pull request: #1 (rascunho; ainda não integrado em `main`).
 - O endpoint de visão está apenas na branch; ainda não foi implantado nem testado com inferência real. O segredo de runtime `PODOLSKY_API_TOKEN` no Worker ainda precisa de confirmação de configuração.
 - O Worker atual em produção não deve ser considerado atualizado com a rota de visão até existir implantação confirmada.
 - A autenticação e autorização do criador/admin no servidor ainda não estão implementadas. Um token partilhado de API não prova a identidade do criador.
-- O repositório ainda contém componentes/dependências legadas do modelo local; a remoção ou reconciliação deve ser feita numa alteração própria, depois de confirmar que não quebra o fluxo atual.
+- A inferência é exclusivamente Cloudflare Workers AI. Não existe modelo local, instalador, botão de instalação nem fallback local ou pago.
 - O PR #1 está em rascunho e apresenta conflito com a branch base. Não fazer merge automático nem forçado; primeiro reconciliar o conflito e rever todos os ficheiros incluídos.
 - A quota gratuita do Workers AI é limitada e pode esgotar-se. A aplicação deve continuar a informar falhas de quota e não recorrer a serviços pagos.
 
