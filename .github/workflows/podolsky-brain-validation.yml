@@ -42,7 +42,7 @@ jobs:
 
       - name: Run backend and scratch-training tests
         env:
-          PYTHONPATH: server:training
+          PYTHONPATH: server:training:training/scripts
         run: pytest -q server/tests training/tests
 
       - name: Ensure no pretrained model loader remains in the brain path
