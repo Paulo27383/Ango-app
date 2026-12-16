@@ -1,0 +1,53 @@
+name: PODOLSKY Brain Validation
+
+on:
+  push:
+    branches:
+      - feature/podolsky-cloud-brain-v1
+  pull_request:
+    branches:
+      - feature/podolsky-cloud-brain-v1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: podolsky-brain-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-brain:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install CPU PyTorch and backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r server/requirements.txt pytest
+          python -m pip install -r training/requirements.txt
+
+      - name: Compile Python sources
+        run: |
+          python -m py_compile server/app/main.py server/app/brain/model.py server/app/brain/tokenizer.py training/train_from_scratch.py
+
+      - name: Run backend and scratch-training tests
+        env:
+          PYTHONPATH: server:training
+        run: pytest -q server/tests training/tests
+
+      - name: Ensure no pretrained model loader remains in the brain path
+        run: |
+          if grep -R -n -E 'from_pretrained|AutoModelForCausalLM|AutoTokenizer|Qwen|SmolLM|transformers' server/app/brain server/app/main.py training/train_from_scratch.py training/requirements.txt; then
+            echo 'Unexpected pretrained-model dependency found.'
+            exit 1
+          fi
