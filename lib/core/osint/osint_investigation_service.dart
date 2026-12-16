@@ -26,6 +26,7 @@ class OsintInvestigationService {
     final plan = switch (kind) {
       'osint utilizador' || 'osint username' => _planner.username(subject),
       'osint domínio' || 'osint dominio' => _planner.domain(subject),
+      'osint ip' => _planner.ipAddress(subject),
       'osint imagem' || 'osint image' => _planner.imageWebReferences(subject),
       _ => throw ArgumentError(
           'Tipo OSINT não reconhecido. Usa utilizador, domínio ou imagem.',
@@ -42,6 +43,10 @@ class OsintInvestigationService {
       } catch (error) {
         reports.add('Pesquisa Web não concluída: $error');
       }
+    }
+    if (kind == 'osint ip') {
+      reports.add('ANÁLISE TÉCNICA PÚBLICA\\n${await _technical.inspectIp(plan.subject)}');
+      sources.add(Uri.https('rdap.org', '/ip/${plan.subject}'));
     }
     if (kind == 'osint domínio' || kind == 'osint dominio') {
       reports.add('ANÁLISE TÉCNICA PÚBLICA\n${await _technical.inspectDomain(plan.subject)}');
