@@ -1,0 +1,194 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
+import '../assistant/assistant_engine.dart';
+
+/// Public, read-only OSINT lookups for DNS records and RDAP registration data.
+/// It deliberately excludes private IP ranges and does not expose registrant contacts.
+class PublicOsintLookupService {
+  PublicOsintLookupService({http.Client? client})
+      : _client = client ?? http.Client();
+
+  final http.Client _client;
+
+  Future<AssistantReply> lookupDomain(String input) async {
+    final domain = _normalizeDomain(input);
+    final dnsTypes = const ['A', 'AAAA', 'MX', 'NS'];
+    final dnsReplies = await Future.wait(
+      dnsTypes.map((type) => _lookupDns(domain, type)),
+    );
+
+    final rdapUri = Uri.https('rdap.org', '/domain/$domain');
+    final rdapResponse = await _client.get(
+      rdapUri,
+      headers: const {'accept': 'application/rdap+json, application/json'},
+    ).timeout(const Duration(seconds: 15));
+
+    final lines = <String>[
+      'Relatório OSINT público — domínio: $domain',
+      'Consulta somente de fontes técnicas públicas. Os resultados não provam propriedade nem atividade maliciosa.',
+      '',
+    ];
+    final sources = <Uri>[];
+
+    for (var i = 0; i < dnsTypes.length; i++) {
+      final type = dnsTypes[i];
+      final reply = dnsReplies[i];
+      sources.add(reply.source);
+      lines.add('DNS $type:');
+      if (reply.records.isEmpty) {
+        lines.add('  Sem registos devolvidos nesta consulta.');
+      } else {
+        for (final record in reply.records) {
+          lines.add('  ${record.value} (TTL ${record.ttl}s)');
+        }
+      }
+    }
+
+    sources.add(rdapUri);
+    lines.add('');
+    lines.add('Registo RDAP:');
+    if (rdapResponse.statusCode == 200) {
+      final data = jsonDecode(rdapResponse.body) as Map<String, dynamic>;
+      final name = data['ldhName'];
+      if (name is String) lines.add('Nome registado: $name');
+      final status = data['status'];
+      if (status is List && status.isNotEmpty) {
+        lines.add('Estado: ${status.whereType<String>().join(', ')}');
+      }
+      final nameservers = data['nameservers'];
+      if (nameservers is List) {
+        final values = nameservers
+            .whereType<Map<String, dynamic>>()
+            .map((item) => item['ldhName'])
+            .whereType<String>()
+            .toList();
+        if (values.isNotEmpty) lines.add('Servidores de nomes: ${values.join(', ')}');
+      }
+      final events = data['events'];
+      if (events is List) {
+        for (final event in events.whereType<Map<String, dynamic>>()) {
+          final action = event['eventAction'];
+          final date = event['eventDate'];
+          if (action is String && date is String) {
+            lines.add('${_humanize(action)}: $date');
+          }
+        }
+      }
+    } else {
+      lines.add('Dados RDAP indisponíveis (HTTP ${rdapResponse.statusCode}).');
+    }
+
+    lines.add('');
+    lines.add('Limites: DNS e RDAP mostram dados técnicos públicos. Não revelam quem controla realmente o domínio nem identificam uma pessoa.');
+    return AssistantReply(text: lines.join('\n'), sources: sources);
+  }
+
+  Future<AssistantReply> lookupIp(String input) async {
+    final address = InternetAddress.tryParse(input.trim());
+    if (address == null || _isPrivateOrReserved(address)) {
+      throw ArgumentError('Indica um endereço IP público válido. Endereços privados, locais ou reservados não são consultados.');
+    }
+
+    final uri = Uri.https('rdap.org', '/ip/${address.address}');
+    final response = await _client.get(
+      uri,
+      headers: const {'accept': 'application/rdap+json, application/json'},
+    ).timeout(const Duration(seconds: 15));
+
+    final lines = <String>[
+      'Relatório OSINT público — IP: ${address.address}',
+      'Consulta RDAP da rede publicamente registada.',
+    ];
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      for (final field in ['name', 'handle', 'ipVersion', 'startAddress', 'endAddress', 'country', 'type', 'parentHandle']) {
+        final value = data[field];
+        if (value is String && value.isNotEmpty) {
+          lines.add('${_humanize(field)}: $value');
+        }
+      }
+    } else {
+      lines.add('Dados RDAP indisponíveis (HTTP ${response.statusCode}).');
+    }
+    lines.add('A localização, quando indicada, refere-se ao registo da rede e não à localização física de uma pessoa.');
+    return AssistantReply(text: lines.join('\n'), sources: [uri]);
+  }
+
+  Future<_DnsResult> _lookupDns(String domain, String type) async {
+    final uri = Uri.https('dns.google', '/resolve', {
+      'name': domain,
+      'type': type,
+    });
+    final response = await _client.get(
+      uri,
+      headers: const {'accept': 'application/json'},
+    ).timeout(const Duration(seconds: 12));
+    if (response.statusCode != 200) {
+      return _DnsResult(source: uri, records: const []);
+    }
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final answers = data['Answer'];
+    final records = <_DnsRecord>[];
+    if (answers is List) {
+      for (final answer in answers.whereType<Map<String, dynamic>>()) {
+        final value = answer['data'];
+        final ttl = answer['TTL'];
+        if (value is String) {
+          records.add(_DnsRecord(value, ttl is int ? ttl : 0));
+        }
+      }
+    }
+    return _DnsResult(source: uri, records: records);
+  }
+
+  String _normalizeDomain(String input) {
+    var value = input.trim().toLowerCase();
+    final parsed = Uri.tryParse(value.contains('://') ? value : 'https://$value');
+    if (parsed != null && parsed.host.isNotEmpty) value = parsed.host;
+    value = value.replaceFirst(RegExp(r'\.$'), '');
+    final valid = RegExp(
+      r'^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$',
+    ).hasMatch(value);
+    if (!valid) throw ArgumentError('Domínio inválido. Usa um nome público como example.com.');
+    return value;
+  }
+
+  bool _isPrivateOrReserved(InternetAddress address) {
+    final bytes = address.rawAddress;
+    if (address.type == InternetAddressType.IPv4) {
+      final a = bytes[0], b = bytes[1];
+      return a == 0 || a == 10 || a == 127 ||
+          (a == 169 && b == 254) ||
+          (a == 172 && b >= 16 && b <= 31) ||
+          (a == 192 && b == 168) ||
+          (a >= 224);
+    }
+    final allZero = bytes.every((byte) => byte == 0);
+    final loopback = allZero && bytes.last == 1;
+    final uniqueLocal = (bytes[0] & 0xfe) == 0xfc;
+    final linkLocal = bytes[0] == 0xfe && (bytes[1] & 0xc0) == 0x80;
+    return allZero || loopback || uniqueLocal || linkLocal;
+  }
+
+  String _humanize(String value) => value
+      .replaceAllMapped(RegExp(r'([A-Z])'), (match) => ' ${match[1]}')
+      .replaceAll('_', ' ')
+      .trim();
+
+  void dispose() => _client.close();
+}
+
+class _DnsResult {
+  const _DnsResult({required this.source, required this.records});
+  final Uri source;
+  final List<_DnsRecord> records;
+}
+
+class _DnsRecord {
+  const _DnsRecord(this.value, this.ttl);
+  final String value;
+  final int ttl;
+}
