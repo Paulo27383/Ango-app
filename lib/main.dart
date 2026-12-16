@@ -97,7 +97,6 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     );
     if (widget.initializeDeviceServices) {
       unawaited(_loadHistory());
-    } else {
     }
     if (widget.initializeDeviceServices) {
       _tts.setCompletionHandler(() {
