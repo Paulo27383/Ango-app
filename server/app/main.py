@@ -103,7 +103,7 @@ def reverse_image_search(
         raise HTTPException(status_code=413, detail="Image exceeds the 8 MB limit.")
     signatures = {
         "image/jpeg": content.startswith(b"\xff\xd8\xff"),
-        "image/png": content.startswith(b"\x89PNG\r\n\\x1a\n"),
+        "image/png": content.startswith(b"\x89PNG\r\n\x1a\n"),
         "image/webp": len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP",
         "image/gif": content.startswith((b"GIF87a", b"GIF89a")),
     }
