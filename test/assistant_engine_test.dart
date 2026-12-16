@@ -31,12 +31,12 @@ class _FakeService implements AssistantProviderService {
 
 void main() {
   test('uses web for fresh questions and returns its answer', () async {
-    final local = _FakeService(const AssistantReply(text: 'local'));
+    final remote = _FakeService(const AssistantReply(text: 'local'));
     final web = _FakeService(const AssistantReply(text: 'web answer'));
 
     final engine = AssistantEngine(
       router: const AssistantRequestRouter(),
-      localService: local,
+      remoteService: remote,
       webService: web,
     );
 
@@ -47,12 +47,12 @@ void main() {
     expect(reply.text, 'web answer');
     expect(web.receivedPrompt, 'Quais são as notícias de hoje?');
     expect(web.receivedHistory, isEmpty);
-    expect(local.receivedPrompt, isNull);
+    expect(remote.receivedPrompt, isNull);
   });
 
-  test('summarizes web results locally and preserves their source links', () async {
+  test('summarizes web results with the remote model and preserves their source links', () async {
     final source = Uri.https('example.com', '/current');
-    final local = _FakeService(
+    final remote = _FakeService(
       const AssistantReply(text: 'Resumo fundamentado nos resultados.'),
     )..isReady = true;
     final web = _FakeService(
@@ -64,7 +64,7 @@ void main() {
 
     final engine = AssistantEngine(
       router: const AssistantRequestRouter(),
-      localService: local,
+      remoteService: remote,
       webService: web,
     );
 
@@ -74,18 +74,18 @@ void main() {
 
     expect(reply.text, 'Resumo fundamentado nos resultados.');
     expect(reply.sources, [source]);
-    expect(local.receivedPrompt, contains('Resultado 1'));
+    expect(remote.receivedPrompt, contains('Resultado 1'));
     expect(web.receivedPrompt, 'Quais são as notícias de hoje?');
     expect(web.receivedHistory, isEmpty);
   });
 
-  test('passes recent conversation context to the local provider', () async {
-    final local = _FakeService(const AssistantReply(text: 'local answer'));
+  test('passes recent conversation context to the remote provider', () async {
+    final remote = _FakeService(const AssistantReply(text: 'local answer'));
     final web = _FakeService(const AssistantReply(text: 'web answer'));
 
     final engine = AssistantEngine(
       router: const AssistantRequestRouter(),
-      localService: local,
+      remoteService: remote,
       webService: web,
     );
 
@@ -99,13 +99,13 @@ void main() {
       ),
     );
 
-    expect(local.receivedHistory, hasLength(2));
-    expect(local.receivedHistory.last.content, 'Vamos estudar widgets.');
+    expect(remote.receivedHistory, hasLength(2));
+    expect(remote.receivedHistory.last.content, 'Vamos estudar widgets.');
     expect(web.receivedPrompt, isNull);
   });
 
-  test('does not silently send a normal prompt online when local fails', () async {
-    final local = _FakeService(
+  test('uses the configured remote provider for a normal prompt', () async {
+    final remote = _FakeService(
       const AssistantReply(text: ''),
       shouldFail: true,
     );
@@ -113,7 +113,7 @@ void main() {
 
     final engine = AssistantEngine(
       router: const AssistantRequestRouter(),
-      localService: local,
+      remoteService: remote,
       webService: web,
     );
 
@@ -124,8 +124,8 @@ void main() {
     expect(web.receivedPrompt, isNull);
   });
 
-  test('preserves no-Internet error when local model is unavailable', () async {
-    final local = _FakeService(
+  test('preserves no-Internet error when remote model is unavailable', () async {
+    final remote = _FakeService(
       const AssistantReply(text: ''),
       shouldFail: true,
     );
@@ -137,7 +137,7 @@ void main() {
 
     final engine = AssistantEngine(
       router: const AssistantRequestRouter(),
-      localService: local,
+      remoteService: remote,
       webService: web,
     );
 
@@ -155,8 +155,8 @@ void main() {
     );
   });
 
-  test('falls back to local service when web is unavailable', () async {
-    final local = _FakeService(const AssistantReply(text: 'offline answer'));
+  test('falls back to remote service when web is unavailable', () async {
+    final remote = _FakeService(const AssistantReply(text: 'offline answer'));
     final web = _FakeService(
       const AssistantReply(text: ''),
       shouldFail: true,
@@ -164,7 +164,7 @@ void main() {
 
     final engine = AssistantEngine(
       router: const AssistantRequestRouter(),
-      localService: local,
+      remoteService: remote,
       webService: web,
     );
 
