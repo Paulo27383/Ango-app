@@ -15,11 +15,14 @@ class AssistantRequest {
     required this.text,
     this.allowWebSearch = true,
     this.history = const <AssistantContextMessage>[],
+    this.approvedMemory = const <String>[],
   });
 
   final String text;
   final bool allowWebSearch;
   final List<AssistantContextMessage> history;
+  /// User-approved local memories, supplied only for this remote request.
+  final List<String> approvedMemory;
 }
 
 class AssistantPlan {
