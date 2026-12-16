@@ -33,3 +33,9 @@ O ficheiro `data/seed_pt_ao.jsonl` contém 20 exemplos originais e curtos, escri
 Este conjunto é apenas uma semente de teste: **não tem dimensão nem diversidade para treinar uma assistente útil**. Não executar um treino de produção com estes 20 exemplos, porque o resultado tenderia a decorar as respostas. Aumentar o corpus com milhares/milhões de exemplos de qualidade, diversos e legalmente utilizáveis, e manter um benchmark separado que nunca entra no treino.
 
 Para validar apenas o formato e o pipeline, usar o conjunto de semente num ambiente de teste. Um checkpoint resultante não deve ser ligado ao backend nem distribuído.
+
+## Expansão curricular pt-AO — 1.000 exemplos
+
+O ficheiro `data/curriculum_pt_ao_v2_1000.jsonl` acrescenta 1.000 registos originais em português, cobrindo 40 conceitos de programação, redes, cibersegurança, OSINT, bases de dados, Android e fundamentos de sistemas. Para cada conceito há perguntas em cinco ângulos (definição, finalidade, exemplo, cuidados e resumo), com formulações variadas.
+
+**Nota de qualidade:** os 1.000 registos são exemplos de pergunta/resposta e não 1.000 factos independentes; algumas respostas são intencionalmente repetidas entre formulações do mesmo conceito. Por isso, este ficheiro serve para ampliar cobertura de instruções e testar o formato, não como benchmark independente nem como prova de conhecimento. Antes de um treino sério, deduplicar/agrupá-los por conceito, separar avaliação por conceito para evitar fuga entre treino e validação, rever tecnicamente as respostas e acrescentar material mais profundo e diversificado. Não declarar que o modelo aprendeu estes conteúdos até existir treino real e avaliação de um checkpoint.
