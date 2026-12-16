@@ -23,6 +23,7 @@ dependencies:
   flutter_secure_storage: ^9.2.4
   image_picker: ^1.2.4
   exif: ^3.3.0
+  image: ^4.11.1
 
 dev_dependencies:
   flutter_test:
