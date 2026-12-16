@@ -14,6 +14,8 @@ def row(index):
         "metadata": {
             "language": "pt",
             "source": "user-reviewed-example",
+            "license": "original-authored-test-content",
+            "license_verified": True,
             "review_status": "approved",
             "consent": True,
         },
@@ -44,6 +46,8 @@ def test_rejects_fewer_than_minimum_examples(tmp_path):
         ("consent", False, "explicit consent"),
         ("source", "", "source is required"),
         ("language", "", "language is required"),
+        ("license", "", "license declaration is required"),
+        ("license_verified", False, "verified right-to-train declaration is required"),
     ],
 )
 def test_rejects_unapproved_or_incomplete_metadata(tmp_path, field, value, message):
