@@ -1,3 +1,5 @@
+import 'dart:io';
+
 /// Builds bounded public-source OSINT search queries.
 /// This is a query planner, not a people-identification or private-data tool.
 class OsintSearchPlan {
@@ -41,6 +43,22 @@ class OsintQueryPlanner {
         'site:$host',
         '"$host" (security OR DNS OR certificate OR breach)',
         '"$host" filetype:pdf OR filetype:doc OR filetype:xlsx',
+      ],
+    );
+  }
+
+
+  OsintSearchPlan ipAddress(String value) {
+    final address = value.trim();
+    if (InternetAddress.tryParse(address) == null) {
+      throw ArgumentError('Indica um endereço IPv4 ou IPv6 válido.');
+    }
+    return OsintSearchPlan(
+      subject: address,
+      scope: 'Informação pública de registo do endereço IP. País do registo não é localização exacta nem atribuição de actividade a uma pessoa.',
+      queries: [
+        '"$address" (IP OR ASN OR abuse OR reputation)',
+        '"$address" site:abuseipdb.com OR site:virustotal.com',
       ],
     );
   }
