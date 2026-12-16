@@ -458,7 +458,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         }
       } else if (response.exception != null && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Não foi possível recuperar a fotografia: ' + response.exception.toString())),
+          SnackBar(content: Text('Não foi possível recuperar a fotografia: ${response.exception}')),
         );
       }
     } catch (_) {
@@ -484,6 +484,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         return;
       }
       final size = await image.length();
+      if (!mounted) return;
       if (size > 3800000) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('A imagem excede 3,8 MB. Escolhe uma versão mais pequena para poupar dados móveis.')),
@@ -494,7 +495,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Não foi possível selecionar a imagem: ' + error.toString())),
+          SnackBar(content: Text('Não foi possível selecionar a imagem: ${error}')),
         );
       }
     }
@@ -559,7 +560,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     await _saveMessage(
       ConversationMessage(
         role: 'user',
-        content: '📷 Imagem enviada: ' + image.name + '\nPedido: ' + prompt,
+        content: '📷 Imagem enviada: ${image.name}\nPedido: $prompt',
         createdAt: DateTime.now(),
       ),
     );
@@ -567,7 +568,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     try {
       final bytes = await image.readAsBytes();
       final metadata = await _imageMetadataService.extractLocalReport(bytes);
-      final visualPrompt = 'Pedido do utilizador: ' + prompt + '\n\n'
+      final visualPrompt = 'Pedido do utilizador: $prompt\n\n'
           'Analisa apenas o conteúdo visual fornecido. Descreve o que é observável, '
           'transcreve texto legível e separa factos visuais de hipóteses. '
           'Não identifiques pessoas, não infiras atributos sensíveis e não inventes '
@@ -577,7 +578,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
         mimeType: _imageMimeType(image),
         prompt: visualPrompt,
       );
-      final combined = result.text + '\n\n' + metadata + '\n\n'
+      final combined = '${result.text}\n\n$metadata\n\n'
           'Nota: esta análise visual não pesquisou cópias da imagem na Internet '
           'nem confirma onde foi publicada.';
       await _saveMessage(
@@ -592,7 +593,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
       await _saveMessage(
         ConversationMessage(
           role: 'assistant',
-          content: 'Não foi possível analisar a imagem: ' + error.toString(),
+          content: 'Não foi possível analisar a imagem: $error',
           createdAt: DateTime.now(),
         ),
       );
