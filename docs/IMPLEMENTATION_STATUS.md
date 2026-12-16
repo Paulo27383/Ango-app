@@ -1,40 +1,38 @@
 # PODOLSKY AI — estado de implementação
 
-## Integrado na branch feature/local-model-engine
-- Interface Flutter escura e minimalista com ondas animadas e conversa.
-- Motor de chat ligado ao provider local e ao provider de pesquisa Web.
-- SmolLM2 360M Instruct Q2_K (~219 MB), com instalação manual, validação GGUF e SHA-256.
-- Pesquisa pública via DuckDuckGo HTML por Wi-Fi ou dados móveis. Apenas a pergunta de pesquisa é enviada; mensagens comuns não são enviadas online automaticamente. Quando o modelo local está carregado, resume os resultados localmente e mantém os links originais; sem modelo local, apresenta os resultados brutos.
-- A pesquisa verifica a conectividade durante a transferência e interrompe o pedido se perder Wi-Fi/dados móveis.
-- Instalação do modelo: Wi-Fi permitido; dados móveis apenas após uma confirmação adicional que informa o consumo aproximado de 219 MB. A transferência interrompe-se se a ligação permitida cair ou mudar para dados móveis sem autorização.
-- URLs de fontes mostrados na conversa e abertos no navegador quando o utilizador toca.
-- Memória local SQLite: guarda mensagens, datas e fontes no armazenamento privado da aplicação; o modelo local recebe até seis mensagens recentes como contexto, mas a pesquisa Web recebe apenas a pergunta atual. O Android Auto Backup é desativado no manifesto para evitar cópia automática do histórico/modelo. Existe opção para apagar o histórico.
-- Entrada de voz através do reconhecedor de voz do Android; a transcrição preenche o campo para o utilizador rever e enviar. A voz pode usar Wi-Fi ou dados móveis.
-- Saída de voz através do motor TTS instalado no dispositivo, com suporte à conectividade Wi-Fi ou móvel quando o motor precisar de rede.
-- Agente Android inicial com propostas limitadas para marcador telefónico, SMS, email, mapas e sites. Todas exigem confirmação; a app não faz chamadas nem envia mensagens automaticamente.
-- Definições discretas para instalação do modelo e gestão da memória.
+Branch de trabalho: `feature/local-model-engine`
+Pull request: #1 (rascunho; ainda não integrado em `main`).
+
+## Implementado na branch
+- Interface Flutter Android com uma única conversa, tema escuro e identidade visual animada. As novas capacidades são chamadas na mesma conversa.
+- Cliente de conversa Cloudflare Workers AI com autenticação Bearer guardada em armazenamento seguro do Android. O cliente não contém o segredo no código.
+- Pesquisa Web pública via DuckDuckGo, com resultados e URLs de origem apresentados na conversa. O serviço limita a transferência e interrompe-a se a ligação cair.
+- Consultas OSINT técnicas públicas para DNS (A, AAAA, MX, NS) e RDAP de domínios/IPs. IPs privados e reservados são rejeitados; os dados não identificam a localização física de uma pessoa.
+- Análise visual de fotografias com seleção da galeria na própria conversa, consentimento explícito antes do envio e limite de 3,8 MB.
+- Antes do envio para a nuvem, a imagem é descodificada, orientada, redimensionada quando necessário e re-encodificada em JPEG. Os metadados EXIF/GPS/IPTC/XMP do original não são incluídos na cópia enviada.
+- Extração local de metadados EXIF: os campos encontrados são apresentados na conversa e não são enviados ao Worker.
+- Endpoint Worker `/v1/vision/analyze` preparado para Workers AI Gemma 4 Vision, com autenticação, validação de tipo/tamanho e sem fallback pago.
+- Testes automatizados Flutter e Worker adicionados aos workflows de validação.
+
+## Verificações concluídas
+- Flutter validation: sucesso — [GitHub Actions run 49925780359](https://github.com/Paulo27383/Ango-app/actions/runs/49925780359).
+- Worker tests: sucesso — [GitHub Actions run 49925737115](https://github.com/Paulo27383/Ango-app/actions/runs/49925737115).
+- Estes resultados confirmam análise/testes automatizados na branch. Não confirmam uma inferência real no Worker publicado nem o funcionamento num telefone físico.
 
 ## Limitações e trabalho pendente
-- A deteção de conectividade identifica transporte Wi-Fi/móvel, mas não garante que a Internet esteja realmente acessível ou que o pacote de dados tenha saldo.
-- O reconhecimento de voz usa o serviço de reconhecimento disponibilizado pelo Android, procura automaticamente um idioma português instalado e pode depender de Internet, idioma instalado e definições do telefone. Não é garantidamente offline.
-- A síntese de voz não exige ligação na app; depende de uma voz portuguesa instalada e pode ser offline ou online conforme o motor Android. O reconhecimento de voz também pode funcionar offline se houver pacote de idioma, mas o serviço Android pode enviar áudio para reconhecimento remoto e consumir dados.
-- O agente ainda não abre arbitrariamente aplicações instaladas, não executa tarefas em segundo plano e não controla o telefone por acessibilidade. Só propõe as ações explicitamente suportadas no código.
-- A pesquisa Web depende da página HTML pública do DuckDuckGo; bloqueios, CAPTCHA ou alterações de HTML podem interrompê-la.
-- A memória SQLite guarda o histórico em texto no armazenamento privado da aplicação; ainda não existe encriptação própria nem pesquisa semântica.
-- Ainda falta validar a compatibilidade do plugin llama.cpp, o modelo e o desempenho no telefone real.
-- `connectivity_plus` foi fixado em 6.1.5 para evitar a exigência de AGP 8.12.1/Gradle 8.13 da linha 7.x; mantém a API de estados Wi-Fi/móvel usada pela app.
-- Ainda não foram executados flutter pub get, flutter analyze, flutter test ou build Android nesta branch. Foi criado um workflow manual separado de validação (`flutter-validation.yml`) que executa apenas pub get/analyze/test e nunca gera APK.
+- A pesquisa reversa de imagens (descobrir páginas públicas que contenham a mesma imagem ou variantes) ainda não está implementada. A descrição visual da Gemma não equivale a pesquisa reversa.
+- Pesquisa pública de conteúdo em Facebook, Instagram, TikTok, X, LinkedIn, YouTube e Reddit ainda não tem integrações específicas verificadas. Não se contornam contas privadas, autenticação ou restrições das plataformas.
+- Foi investigada a opção Google Cloud Vision Web Detection: oferece 1.000 unidades Web Detection gratuitas por mês, mas a utilização requer configuração de Google Cloud e pode implicar faturação após o limite. Não foi integrada porque não corresponde a uma promessa de serviço ilimitado e sem custos.
+- O endpoint de visão está apenas na branch; ainda não foi implantado nem testado com inferência real. O segredo de runtime `PODOLSKY_API_TOKEN` no Worker ainda precisa de confirmação de configuração.
+- O Worker atual em produção não deve ser considerado atualizado com a rota de visão até existir implantação confirmada.
+- A autenticação e autorização do criador/admin no servidor ainda não estão implementadas. Um token partilhado de API não prova a identidade do criador.
+- O repositório ainda contém componentes/dependências legadas do modelo local; a remoção ou reconciliação deve ser feita numa alteração própria, depois de confirmar que não quebra o fluxo atual.
+- O PR #1 está em rascunho e apresenta conflito com a branch base. Não fazer merge automático nem forçado; primeiro reconciliar o conflito e rever todos os ficheiros incluídos.
+- A quota gratuita do Workers AI é limitada e pode esgotar-se. A aplicação deve continuar a informar falhas de quota e não recorrer a serviços pagos.
 
-## Modelo local
-- SmolLM2 360M Instruct Q2_K, aproximadamente 219 MB.
-- Q2_K reduz o tamanho, mas perde qualidade face a quantizações maiores.
-- SHA-256 fixado a partir dos metadados do ficheiro no Hugging Face.
-- Nenhum download foi iniciado no telefone.
-
-## Regra de dados e Release
-- Nunca descarregar o modelo automaticamente.
-- Nunca enviar mensagens comuns para a Internet em segundo plano.
-- Pesquisa Web e voz podem usar Wi-Fi ou dados móveis.
-- Downloads grandes do modelo exigem confirmação explícita quando usam dados móveis.
-- Não executar GitHub Actions nem gerar APK até concluir a implementação e obter análise/testes aprovados.
-- A compilação final será uma única APK Release, sem APK Debug ou builds intermédios para instalar.
+## Regras de privacidade e Release
+- Não enviar uma fotografia sem consentimento explícito; informar que o envio consome dados móveis/Wi-Fi.
+- A extração EXIF permanece local. Só a versão re-encodificada sem metadados é enviada para análise visual.
+- Nunca pedir, registar ou incluir tokens, passwords ou segredos no repositório ou APK.
+- Não alegar que uma capacidade está ativa sem a respetiva integração e verificação real.
+- Não gerar APK Release nem implantar o Worker até resolver o conflito do PR, concluir as verificações, rever a interface e obter aprovação explícita do utilizador.
