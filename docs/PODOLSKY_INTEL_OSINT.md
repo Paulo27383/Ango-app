@@ -68,10 +68,20 @@ Ligações entre achados são hipóteses até existir evidência corroborante. U
 Este documento define a arquitetura e os limites. Ainda não existem conectores OSINT implementados, serviço de pesquisa reversa configurado, análise de imagem no backend ou cruzamento automático em produção. Cada integração deverá ser implementada e testada individualmente.
 
 
-## Estado de implementação (16-12-2026)
-A primeira camada executável está na app Flutter:
-- `lib/core/osint/osint_query_planner.dart` prepara pesquisas públicas para nomes de utilizador, domínios e descrições visuais.
-- `lib/core/osint/osint_investigation_service.dart` executa as pesquisas sequencialmente através do serviço Web e devolve as fontes à conversa.
-- Formatos reconhecidos: `OSINT utilizador: nome`, `OSINT domínio: exemplo.ao`, `OSINT imagem: descrição`.
-- A app já permite seleccionar uma fotografia da galeria e ler localmente campos EXIF JPEG comuns (fabricante, modelo, datas, orientação e GPS quando disponíveis), sem enviar o ficheiro para a Internet. O relatório alerta quando apresenta coordenadas GPS.
-- A pesquisa por descrição continua a não ser pesquisa reversa de imagem. Comparação visual, pesquisa de cópias por fornecedor autorizado e conectores sociais oficiais ainda não estão implementados.
+## Estado real da implementação (16-12-2026)
+A implementação disponível na branch `feature/podolsky-own-model-foundation` inclui:
+- Planeamento e pesquisa Web pública para nomes de utilizador, domínios, IPs e descrições visuais.
+- Para nomes de utilizador, quatro grupos de pesquisa indexada que cobrem Facebook/Instagram, TikTok/X, LinkedIn/YouTube e Reddit.
+- A pesquisa de nomes de utilizador valida o formato e apresenta explicitamente que uma correspondência não prova identidade.
+- Para IPs e domínios, consultas técnicas públicas RDAP; para domínios também DNS e certificados públicos.
+- Selecção de fotografia na galeria Android e leitura local de metadados EXIF JPEG comuns (fabricante, modelo, software, datas, orientação e GPS quando presentes). O ficheiro não é enviado para um servidor durante a leitura EXIF.
+- Testes automatizados para validação de utilizadores, IPs/domínios e leitura EXIF.
+
+Ainda não está implementado:
+- Pesquisa reversa real por conteúdo da imagem ou comparação visual.
+- APIs oficiais autenticadas para redes sociais.
+- Correlação automática de observações entre várias fontes com uma matriz de evidências persistente.
+- Extração EXIF completa para HEIC/HEIF, PNG ou outros formatos.
+- Backend de IA remoto publicado e disponível em produção.
+
+Os resultados actuais dependem da indexação do motor de pesquisa, podem estar incompletos ou desactualizados e não permitem concluir que contas com o mesmo nome pertencem à mesma pessoa.
