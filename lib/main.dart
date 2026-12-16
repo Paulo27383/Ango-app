@@ -300,7 +300,7 @@ class _AssistantHomePageState extends State<AssistantHomePage>
     }
 
     final usernameCommand = RegExp(
-      r'^(?:investiga|pesquisa|procura|consulta)\\s+(?:o\\s+)?(?:username|utilizador|nome de utilizador)\\s+@?([a-zA-Z0-9._-]{2,40})$',
+      r'^(?:investiga|pesquisa|procura|consulta)\s+(?:o\s+)?(?:username|utilizador|nome de utilizador)\s+@?([a-zA-Z0-9._-]{2,40})$',
       caseSensitive: false,
     ).firstMatch(message.trim());
     if (usernameCommand != null) {
