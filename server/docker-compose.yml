@@ -2,8 +2,9 @@ services:
   podolsky-inference:
     build: .
     restart: unless-stopped
+    # Bind to loopback: expose publicly only through a TLS reverse proxy.
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       PODOLSKY_MODEL_ID: Qwen/Qwen2.5-0.5B-Instruct
       PODOLSKY_API_TOKEN: ${PODOLSKY_API_TOKEN:?Set PODOLSKY_API_TOKEN in the server environment}
