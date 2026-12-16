@@ -22,6 +22,10 @@ python train_from_scratch.py --dataset caminho/approved.jsonl --output artifacts
 
 O script divide exemplos inteiros entre treino e validação, aplica a perda apenas aos tokens das respostas do assistente e mede ambas as perdas periodicamente. Também guarda o estado com melhor perda de validação e interrompe o treino após várias avaliações sem melhoria (`--patience`, `--min-delta`), reduzindo o risco de guardar apenas o último estado já sobreajustado. A geração aceita temperatura, `top_k` e penalização de repetição, com limites validados para evitar configurações inválidas; estes controlos regulam a amostragem, mas não substituem treino nem garantem respostas corretas. Cada divisão precisa de texto suficiente para formar janelas de contexto de 256 bytes. O script grava um checkpoint com a configuração, pesos, métricas e hash SHA-256 do dataset. Não versionar dados privados nem checkpoints no Git. Cada checkpoint exige benchmark linguístico, factual, segurança e revisão humana antes de utilização.
 
+## Revisão independente do primeiro relatório
+
+O relatório de avaliação inclui o hash SHA-256 do checkpoint e metadados básicos de proveniência (número de exemplos, semente e melhor passo). Usar `evaluation/REVIEW-GUIDE.md` para rever manualmente cada resposta. A validação automática verifica integridade e presença dos casos, não a qualidade semântica das respostas. Os desafios composicionais ficam fora do treino e não devem ser usados para ajustar esta experiência.
+
 ## Limitações
 
 Não existe aprendizagem ilimitada, memória não é treino e pesquisa Web não altera pesos. Esta primeira rede é experimental, com contexto curto e sem conhecimento prévio. Um cérebro útil treinado do zero exigirá corpus licenciado grande, GPU, avaliação independente e várias iterações.
