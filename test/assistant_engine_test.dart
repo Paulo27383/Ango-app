@@ -3,7 +3,7 @@ import 'package:podolsky/core/assistant/assistant_engine.dart';
 import 'package:podolsky/core/assistant/assistant_request.dart';
 
 void main() {
-  group('AssistantEngine cloud research', () {
+  group('AssistantEngine cloud-only flow', () {
     test('searches public web then sends evidence to Cloudflare', () async {
       final source = Uri.https('example.com', '/article');
       final web = _FakeProvider(
@@ -15,12 +15,8 @@ void main() {
       final cloud = _FakeProvider(
         reply: const AssistantReply(text: 'Resumo com fonte [1].'),
       );
-      final local = _FakeProvider(
-        reply: const AssistantReply(text: 'Não deve ser usado.'),
-      );
       final engine = AssistantEngine(
         router: const AssistantRequestRouter(),
-        localService: local,
         webService: web,
         cloudService: cloud,
       );
@@ -35,20 +31,15 @@ void main() {
       expect(cloud.prompts.single, contains(source.toString()));
       expect(reply.text, contains('[1]'));
       expect(reply.sources, [source]);
-      expect(local.prompts, isEmpty);
     });
 
-    test('does not use cloud or local model if required web search fails', () async {
+    test('does not call cloud if required web search fails', () async {
       final web = _FakeProvider(error: StateError('Pesquisa indisponível'));
       final cloud = _FakeProvider(
         reply: const AssistantReply(text: 'Não deve ser chamado.'),
       );
-      final local = _FakeProvider(
-        reply: const AssistantReply(text: 'Não deve ser usado.'),
-      );
       final engine = AssistantEngine(
         router: const AssistantRequestRouter(),
-        localService: local,
         webService: web,
         cloudService: cloud,
       );
@@ -60,10 +51,9 @@ void main() {
         throwsA(isA<StateError>()),
       );
       expect(cloud.prompts, isEmpty);
-      expect(local.prompts, isEmpty);
     });
 
-    test('ordinary chat goes directly to Cloudflare without web search', () async {
+    test('ordinary chat always goes to Cloudflare', () async {
       final web = _FakeProvider(
         reply: const AssistantReply(text: 'Não deve pesquisar.'),
       );
@@ -72,9 +62,6 @@ void main() {
       );
       final engine = AssistantEngine(
         router: const AssistantRequestRouter(),
-        localService: _FakeProvider(
-          reply: const AssistantReply(text: 'Não deve ser usado.'),
-        ),
         webService: web,
         cloudService: cloud,
       );
@@ -86,6 +73,24 @@ void main() {
       expect(reply.text, 'Olá!');
       expect(web.prompts, isEmpty);
       expect(cloud.prompts, ['Olá, PODOLSKY']);
+    });
+
+    test('cloud failure is surfaced without another AI fallback', () async {
+      final web = _FakeProvider(
+        reply: const AssistantReply(text: 'Pesquisa não solicitada.'),
+      );
+      final cloud = _FakeProvider(error: StateError('quota esgotada'));
+      final engine = AssistantEngine(
+        router: const AssistantRequestRouter(),
+        webService: web,
+        cloudService: cloud,
+      );
+
+      await expectLater(
+        engine.respond(const AssistantRequest(text: 'Explica programação')),
+        throwsA(isA<StateError>()),
+      );
+      expect(cloud.prompts, hasLength(1));
     });
   });
 }
