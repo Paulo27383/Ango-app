@@ -20,7 +20,7 @@ Um exemplo por linha JSONL conforme `schemas/sft-example.schema.json`. Só exemp
 python train_from_scratch.py --dataset caminho/approved.jsonl --output artifacts/podolsky-scratch.pt --steps 1000 --device auto
 ```
 
-O script divide exemplos inteiros entre treino e validação, aplica a perda apenas aos tokens das respostas do assistente e mede ambas as perdas periodicamente. Cada divisão precisa de texto suficiente para formar janelas de contexto de 256 bytes. O script grava um checkpoint com a configuração, pesos, métricas e hash SHA-256 do dataset. Não versionar dados privados nem checkpoints no Git. Cada checkpoint exige benchmark linguístico, factual, segurança e revisão humana antes de utilização.
+O script divide exemplos inteiros entre treino e validação, aplica a perda apenas aos tokens das respostas do assistente e mede ambas as perdas periodicamente. A geração aceita temperatura, `top_k` e penalização de repetição, com limites validados para evitar configurações inválidas; estes controlos regulam a amostragem, mas não substituem treino nem garantem respostas corretas. Cada divisão precisa de texto suficiente para formar janelas de contexto de 256 bytes. O script grava um checkpoint com a configuração, pesos, métricas e hash SHA-256 do dataset. Não versionar dados privados nem checkpoints no Git. Cada checkpoint exige benchmark linguístico, factual, segurança e revisão humana antes de utilização.
 
 ## Limitações
 
