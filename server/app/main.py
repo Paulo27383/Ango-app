@@ -38,6 +38,8 @@ class ChatRequest(BaseModel):
     messages: list[Message] = Field(min_length=1, max_length=16)
     temperature: float = Field(default=0.5, ge=0.0, le=2.0)
     max_tokens: int = Field(default=128, ge=1, le=512)
+    top_k: int = Field(default=40, ge=0, le=259)
+    repetition_penalty: float = Field(default=1.1, ge=0.5, le=4.0)
 
 
 def authenticate(authorization: str | None = Header(default=None)):
@@ -97,6 +99,8 @@ def chat(request: ChatRequest) -> dict[str, Any]:
             input_ids,
             max_new_tokens=min(request.max_tokens, MAX_NEW_TOKENS, model.config.max_seq_len),
             temperature=request.temperature,
+            top_k=min(request.top_k, model.config.vocab_size),
+            repetition_penalty=request.repetition_penalty,
         )
     answer = tokenizer.decode(generated[0, input_ids.shape[1]:].tolist()).strip()
     return {
