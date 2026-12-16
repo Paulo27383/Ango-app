@@ -1,4 +1,4 @@
-enum AssistantProvider { local, web }
+enum AssistantProvider { remote, web }
 
 class AssistantContextMessage {
   const AssistantContextMessage({
@@ -80,9 +80,9 @@ class AssistantRequestRouter {
     }
 
     return AssistantPlan(
-      provider: AssistantProvider.local,
+      provider: AssistantProvider.remote,
       query: request.text.trim(),
-      reason: 'A pergunta pode ser tratada localmente.',
+      reason: 'A pergunta segue para o motor remoto configurado.',
     );
   }
 }
