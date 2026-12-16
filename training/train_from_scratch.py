@@ -12,6 +12,7 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "server"))
+sys.path.insert(0, str(ROOT / "scripts"))
 from app.brain import BrainConfig, ByteTokenizer, PodolskyDecoder  # noqa: E402
 from privacy_scan import assert_no_sensitive_markers  # noqa: E402
 
