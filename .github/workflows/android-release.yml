@@ -1,6 +1,9 @@
 name: PODOLSKY OSINT Android Release
 
 on:
+  push:
+    branches:
+      - feature/podolsky-osint-only
   workflow_dispatch:
 
 permissions:
