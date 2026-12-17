@@ -22,7 +22,7 @@ class DuckDuckGoSearchService {
     final uri = Uri.https('html.duckduckgo.com', '/html/', {'q': prompt});
     final request = http.Request('GET', uri)
       ..headers.addAll(const {
-        'User-Agent': 'Mozilla/5.0 (compatible; PODOLSKY-AI/1.0)',
+        'User-Agent': 'Mozilla/5.0 (compatible; PODOLSKY-OSINT/1.0)',
         'Accept': 'text/html',
       });
     final response = await _client.send(request).timeout(
