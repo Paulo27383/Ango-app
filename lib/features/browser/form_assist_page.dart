@@ -57,13 +57,13 @@ class _FormAssistPageState extends State<FormAssistPage> {
       ..setNavigationDelegate(NavigationDelegate(
         onPageStarted:(_){
           if(!mounted)return;
-          setState(()=>{_ready=false,_fields=[],_clearValues(),_loading=true});
+          setState(() { _ready=false; _fields=[]; _clearValues(); _loading=true; });
         },
         onPageFinished:(_){
-          if(mounted)setState(()=>{_ready=true,_loading=false,_status='Página carregada. Analisa os campos para continuar.'});
+          if(mounted)setState(() { _ready=true; _loading=false; _status='Página carregada. Analisa os campos para continuar.'; });
         },
         onWebResourceError:(error){
-          if(error.isForMainFrame==true&&mounted)setState(()=>{_loading=false,_status='Erro ao carregar: '+error.description});
+          if(error.isForMainFrame==true&&mounted)setState(() { _loading=false; _status='Erro ao carregar: '+error.description; });
         },
         onNavigationRequest:(request){
           final uri=Uri.tryParse(request.url);
@@ -86,14 +86,14 @@ class _FormAssistPageState extends State<FormAssistPage> {
       return;
     }
     FocusScope.of(context).unfocus();
-    setState(()=>{_loading=true,_ready=false,_fields=[],_clearValues(),_status='A abrir a página…'});
+    setState(() { _loading=true; _ready=false; _fields=[]; _clearValues(); _status='A abrir a página…'; });
     try{await _web.loadRequest(uri);}
-    catch(e){if(mounted)setState(()=>{_loading=false,_status='Falha ao abrir a página: '+e.toString()});}
+    catch(e){if(mounted)setState(() { _loading=false; _status='Falha ao abrir a página: '+e.toString(); });}
   }
 
   Future<void> _inspectFields() async {
     if(!_ready||_loading)return;
-    setState(()=>{_loading=true,_status='A analisar os campos…'});
+    setState(() { _loading=true; _status='A analisar os campos…'; });
     try{
       final raw=await _web.runJavaScriptReturningResult(_inspect);
       final decoded=jsonDecode(raw.toString());
@@ -101,11 +101,12 @@ class _FormAssistPageState extends State<FormAssistPage> {
       final found=list.whereType<Map>().map((m)=>_FormField.fromJson(Map<String,dynamic>.from(m))).toList();
       _clearValues();
       for(final f in found){_values[f.index]=TextEditingController();}
-      if(mounted)setState(()=>{
-        _fields=found,_loading=false,
-        _status=found.isEmpty?'Nenhum campo compatível foi encontrado.':found.length.toString()+' campo(s) encontrados. Preenche apenas os que pretendes usar.'
+      if(mounted)setState(() {
+        _fields=found;
+        _loading=false;
+        _status=found.isEmpty?'Nenhum campo compatível foi encontrado.':found.length.toString()+' campo(s) encontrados. Preenche apenas os que pretendes usar.';
       });
-    }catch(e){if(mounted)setState(()=>{_loading=false,_status='Não foi possível analisar esta página: '+e.toString()});}
+    }catch(e){if(mounted)setState(() { _loading=false; _status='Não foi possível analisar esta página: '+e.toString(); });}
   }
 
   Future<void> _fill() async {
@@ -144,8 +145,8 @@ class _FormAssistPageState extends State<FormAssistPage> {
 """.replaceAll('__VALUES_JSON__',jsonEncode(values));
     try{
       final result=await _web.runJavaScriptReturningResult(script);
-      if(mounted)setState(()=>_status=result.toString()+' campo(s) preenchido(s). O formulário continua por enviar.');
-    }catch(e){if(mounted)setState(()=>_status='Preenchimento falhou: '+e.toString());}
+      if(mounted)setState(() { _status=result.toString()+' campo(s) preenchido(s). O formulário continua por enviar.'; });
+    }catch(e){if(mounted)setState(() { _status='Preenchimento falhou: '+e.toString(); });}
   }
 
   @override
