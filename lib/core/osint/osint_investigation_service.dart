@@ -1,4 +1,4 @@
-import '../assistant/assistant_engine.dart';
+import 'osint_result.dart';
 import '../web/duckduckgo_search_service.dart';
 import 'osint_query_planner.dart';
 import 'osint_evidence_ledger.dart';
@@ -30,8 +30,9 @@ class OsintInvestigationService {
       'osint domínio' || 'osint dominio' => _planner.domain(subject),
       'osint ip' => _planner.ipAddress(subject),
       'osint imagem' || 'osint image' => _planner.imageWebReferences(subject),
+      'osint pesquisa' || 'osint search' => _planner.publicSearch(subject),
       _ => throw ArgumentError(
-          'Tipo OSINT não reconhecido. Usa utilizador, domínio ou imagem.',
+          'Tipo OSINT não reconhecido. Usa utilizador, domínio, IP, imagem ou pesquisa.',
         ),
     };
 
