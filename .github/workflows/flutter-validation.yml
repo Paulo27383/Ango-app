@@ -1,40 +1,27 @@
-name: PODOLSKY Flutter and Cloud API Validation
+name: PODOLSKY OSINT Flutter Validation
 
 on:
   push:
     branches:
-      - feature/podolsky-cloud-brain-v1
+      - feature/podolsky-osint-only
+  pull_request:
+    branches:
+      - feature/podolsky-osint-only
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: podolsky-cloud-validation
+  group: podolsky-osint-validation-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout current branch
+      - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-          cache: pip
-
-      - name: Validate server syntax
-        run: |
-          python3 -m py_compile server/app/main.py server/app/brain_provider.py server/app/sessions.py server/app/memory.py server/app/brain/model.py
-
-      - name: Test cloud brain contracts
-        run: |
-          python3 -m pip install pytest fastapi==0.115.12
-          # The full backend suite (including PyTorch-dependent tests) runs in PODOLSKY Brain Validation.
-          PYTHONPATH=server python3 -m pytest -q server/tests/test_cloud_architecture.py
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -48,5 +35,5 @@ jobs:
       - name: Analyze Dart source
         run: flutter analyze
 
-      - name: Run Flutter tests
+      - name: Run OSINT and application tests
         run: flutter test
