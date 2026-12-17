@@ -3,5 +3,3 @@ class OsintResult {
   final String text;
   final List<Uri> sources;
 }
-
-typedef AssistantReply = OsintResult;
