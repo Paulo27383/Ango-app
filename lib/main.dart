@@ -10,6 +10,13 @@ import 'core/osint/osint_investigation_service.dart';
 import 'core/web/duckduckgo_search_service.dart';
 import 'features/osint/osint_workspace_page.dart';
 
+const _background = Color(0xFF080B10);
+const _panel = Color(0xFF111821);
+const _panelSoft = Color(0xFF17222E);
+const _line = Color(0xFF263442);
+const _muted = Color(0xFF91A0AE);
+const _accent = Color(0xFFB8F36B);
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const PodolskyApp());
@@ -24,11 +31,16 @@ class PodolskyApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: const Color(0xFF070A12),
+      scaffoldBackgroundColor: _background,
       colorScheme: const ColorScheme.dark(
-        primary: Color(0xFF8BE9FF),
-        secondary: Color(0xFFB39DFF),
-        surface: Color(0xFF101827),
+        primary: _accent,
+        secondary: Color(0xFF79C8D8),
+        surface: _panel,
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: _background,
+        foregroundColor: Colors.white,
+        elevation: 0,
       ),
       useMaterial3: true,
     ),
@@ -53,6 +65,7 @@ class _OsintHomePageState extends State<OsintHomePage> {
   List<ConversationMessage> _messages = [];
   bool _busy = false;
   bool _speechReady = false;
+  String _selectedType = 'auto';
 
   @override
   void initState() {
@@ -84,8 +97,13 @@ class _OsintHomePageState extends State<OsintHomePage> {
   String _buildCommand(String input) {
     final value = input.trim();
     if (value.toLowerCase().startsWith('osint ')) return value;
+    final type = _selectedType;
+    if (type == 'ip') return 'OSINT IP: $value';
+    if (type == 'domain') return 'OSINT domínio: $value';
+    if (type == 'user') return 'OSINT utilizador: $value';
+    if (type == 'search') return 'OSINT pesquisa: $value';
     if (InternetAddress.tryParse(value) != null) return 'OSINT IP: $value';
-    final domain = RegExp(r'^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$', caseSensitive: false);
+    final domain = RegExp(r'^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$', caseSensitive: false);
     if (domain.hasMatch(value)) return 'OSINT domínio: $value';
     if (RegExp(r'^@?[A-Za-z0-9._-]{1,64}$').hasMatch(value)) return 'OSINT utilizador: $value';
     return 'OSINT pesquisa: $value';
@@ -111,6 +129,7 @@ class _OsintHomePageState extends State<OsintHomePage> {
   Future<void> _toggleSpeech() async {
     if (_speech.isListening) {
       await _speech.stop();
+      if (mounted) setState(() {});
       return;
     }
     try {
@@ -133,6 +152,7 @@ class _OsintHomePageState extends State<OsintHomePage> {
           if (mounted) setState(() => _controller.text = result.recognizedWords);
         },
       );
+      if (mounted) setState(() {});
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Não foi possível iniciar a voz: $error')));
     }
@@ -142,6 +162,14 @@ class _OsintHomePageState extends State<OsintHomePage> {
     await _history.clear();
     if (mounted) setState(() => _messages = []);
   }
+
+  String _hintForType() => switch (_selectedType) {
+    'ip' => 'Ex.: 8.8.8.8',
+    'domain' => 'Ex.: exemplo.ao',
+    'user' => 'Ex.: @nome_de_utilizador',
+    'search' => 'Escreve um termo ou assunto público',
+    _ => 'IP, domínio, utilizador ou termo de pesquisa',
+  };
 
   @override
   void dispose() {
@@ -155,99 +183,258 @@ class _OsintHomePageState extends State<OsintHomePage> {
     super.dispose();
   }
 
+  Widget _typeOption(String value, String label, IconData icon) {
+    final selected = _selectedType == value;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: _busy ? null : () => setState(() => _selectedType = value),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+          decoration: BoxDecoration(
+            color: selected ? _accent.withValues(alpha: 0.12) : _panel,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: selected ? _accent : _line),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, size: 19, color: selected ? _accent : _muted),
+              const SizedBox(height: 5),
+              Text(label, maxLines: 1, style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w700 : FontWeight.w500, color: selected ? _accent : _muted)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _messageCard(ConversationMessage message, int index) {
+    final isQuery = message.role == 'user';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: _panel,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: _line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 29,
+                height: 29,
+                decoration: BoxDecoration(
+                  color: isQuery ? const Color(0xFF253849) : _accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(isQuery ? Icons.manage_search : Icons.fact_check_outlined, size: 17, color: isQuery ? const Color(0xFF9ED9E5) : _accent),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(isQuery ? 'CONSULTA' : 'RESULTADO DA INVESTIGAÇÃO', style: const TextStyle(fontSize: 10, letterSpacing: 1.1, fontWeight: FontWeight.w800, color: _muted)),
+              ),
+              Text('${index + 1}'.padLeft(2, '0'), style: const TextStyle(fontSize: 11, color: Color(0xFF637382), fontFeatures: [FontFeature.tabularFigures()])),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SelectableText(message.content, style: const TextStyle(fontSize: 14, height: 1.55, color: Color(0xFFE1E8ED))),
+          if (message.sources.isNotEmpty) ...[
+            const SizedBox(height: 13),
+            const Divider(color: _line, height: 1),
+            const SizedBox(height: 8),
+            const Text('FONTES PÚBLICAS', style: TextStyle(fontSize: 9, letterSpacing: 1.2, color: _muted, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            for (final source in message.sources)
+              InkWell(
+                onTap: () => launchUrl(source, mode: LaunchMode.externalApplication),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.open_in_new, size: 14, color: _accent),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(source.host, style: const TextStyle(fontSize: 12, color: _accent), overflow: TextOverflow.ellipsis)),
+                      const Icon(Icons.chevron_right, size: 16, color: _muted),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('PODOLSKY · OSINT', style: TextStyle(letterSpacing: 1.5, fontWeight: FontWeight.w700)),
+      toolbarHeight: 66,
+      titleSpacing: 18,
+      title: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(color: _accent, borderRadius: BorderRadius.circular(9)),
+            child: const Icon(Icons.radar, color: Color(0xFF10170A), size: 23),
+          ),
+          const SizedBox(width: 11),
+          const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('PODOLSKY', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 1.8)),
+              Text('OPEN-SOURCE INTELLIGENCE', style: TextStyle(fontSize: 8, color: _muted, letterSpacing: 1.05, fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ],
+      ),
       actions: [
         IconButton(
-          tooltip: 'Ferramentas OSINT',
-          icon: const Icon(Icons.travel_explore_rounded),
+          tooltip: 'Módulos OSINT',
+          icon: const Icon(Icons.grid_view_rounded, color: _muted),
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OsintWorkspacePage())),
         ),
         PopupMenuButton<String>(
+          icon: const Icon(Icons.more_vert, color: _muted),
           onSelected: (value) { if (value == 'clear') _clearHistory(); },
-          itemBuilder: (_) => const [PopupMenuItem(value: 'clear', child: Text('Apagar histórico'))],
+          itemBuilder: (_) => const [PopupMenuItem(value: 'clear', child: Text('Limpar registo'))],
         ),
+        const SizedBox(width: 5),
       ],
     ),
     body: SafeArea(
       child: Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 14, 20, 10),
-            child: Column(
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(17, 12, 17, 14),
               children: [
-                Text('CENTRO DE INVESTIGAÇÃO DIGITAL', textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: 1)),
-                SizedBox(height: 6),
-                Text('Pesquisa em fontes públicas: utilizadores, domínios, IPs e termos de investigação.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF9EADC0), height: 1.4)),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF121B24),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: _line),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(child: Text('PAINEL DE INVESTIGAÇÃO', style: TextStyle(fontSize: 10, color: _muted, letterSpacing: 1.4, fontWeight: FontWeight.w800))),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                            decoration: BoxDecoration(color: const Color(0xFF1D3020), borderRadius: BorderRadius.circular(5)),
+                            child: const Row(children: [Icon(Icons.circle, size: 6, color: _accent), SizedBox(width: 6), Text('OSINT ATIVO', style: TextStyle(fontSize: 9, color: _accent, fontWeight: FontWeight.w800, letterSpacing: .6))]),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      const Text('Investigar. Verificar. Documentar.', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -.4)),
+                      const SizedBox(height: 5),
+                      const Text('Recolha e análise de informação disponível em fontes públicas.', style: TextStyle(color: _muted, fontSize: 12, height: 1.4)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 19),
+                const Text('TIPO DE INVESTIGAÇÃO', style: TextStyle(fontSize: 10, color: _muted, letterSpacing: 1.3, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 9),
+                Row(
+                  children: [
+                    _typeOption('auto', 'Automático', Icons.auto_awesome),
+                    const SizedBox(width: 7),
+                    _typeOption('user', 'Utilizador', Icons.alternate_email),
+                    const SizedBox(width: 7),
+                    _typeOption('domain', 'Domínio', Icons.language),
+                    const SizedBox(width: 7),
+                    _typeOption('ip', 'Endereço IP', Icons.hub_outlined),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    const Expanded(child: Text('REGISTO DE INVESTIGAÇÕES', style: TextStyle(fontSize: 10, color: _muted, letterSpacing: 1.3, fontWeight: FontWeight.w800))),
+                    if (_messages.isNotEmpty)
+                      Text('${_messages.where((m) => m.role == 'assistant').length} RESULTADOS', style: const TextStyle(fontSize: 9, color: _accent, fontWeight: FontWeight.w800, letterSpacing: .6)),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (_messages.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 18),
+                    decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(13), border: Border.all(color: _line)),
+                    child: const Column(
+                      children: [
+                        Icon(Icons.folder_open_outlined, size: 30, color: Color(0xFF667887)),
+                        SizedBox(height: 10),
+                        Text('Nenhuma investigação iniciada', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                        SizedBox(height: 5),
+                        Text('Escolhe um tipo de pesquisa e introduz um alvo ou termo no campo abaixo.', textAlign: TextAlign.center, style: TextStyle(color: _muted, fontSize: 12, height: 1.5)),
+                      ],
+                    ),
+                  )
+                else
+                  for (var i = 0; i < _messages.length; i++) _messageCard(_messages[i], i),
               ],
             ),
           ),
-          Expanded(
-            child: _messages.isEmpty
-              ? const Center(child: Padding(padding: EdgeInsets.all(28), child: Text('Escreve um IP, domínio, nome de utilizador ou assunto para iniciar uma investigação OSINT.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF8292A8), fontSize: 15, height: 1.5))))
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  itemCount: _messages.length,
-                  itemBuilder: (context, index) {
-                    final message = _messages[index];
-                    final isUser = message.role == 'user';
-                    return Align(
-                      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-                      child: Container(
-                        width: double.infinity,
-                        margin: const EdgeInsets.symmetric(vertical: 6),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: isUser ? const Color(0xFF163044) : const Color(0xFF101827),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFF26384C)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(isUser ? 'PESQUISA' : 'RELATÓRIO OSINT', style: const TextStyle(color: Color(0xFF8BE9FF), fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1)),
-                            const SizedBox(height: 8),
-                            SelectableText(message.content, style: const TextStyle(height: 1.45, fontSize: 14)),
-                            for (final source in message.sources)
-                              TextButton.icon(
-                                onPressed: () => launchUrl(source, mode: LaunchMode.externalApplication),
-                                icon: const Icon(Icons.open_in_new, size: 15),
-                                label: Text(source.host, overflow: TextOverflow.ellipsis),
-                              ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-          ),
-          if (_busy) const LinearProgressIndicator(minHeight: 2),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
+          if (_busy) const LinearProgressIndicator(minHeight: 2, color: _accent, backgroundColor: _panel),
+          Container(
+            padding: const EdgeInsets.fromLTRB(15, 12, 15, 14),
+            decoration: const BoxDecoration(
+              color: Color(0xFF0D131B),
+              border: Border(top: BorderSide(color: _line)),
+            ),
             child: Row(
               children: [
-                IconButton.filledTonal(onPressed: _busy ? null : _toggleSpeech, icon: Icon(_speech.isListening ? Icons.mic : Icons.mic_none), tooltip: 'Ditado por voz'),
-                const SizedBox(width: 8),
+                IconButton(
+                  onPressed: _busy ? null : _toggleSpeech,
+                  style: IconButton.styleFrom(
+                    backgroundColor: _panelSoft,
+                    foregroundColor: _speech.isListening ? _accent : _muted,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: Icon(_speech.isListening ? Icons.mic : Icons.mic_none),
+                  tooltip: 'Ditado por voz',
+                ),
+                const SizedBox(width: 9),
                 Expanded(
                   child: TextField(
                     controller: _controller,
                     minLines: 1,
-                    maxLines: 4,
-                    textInputAction: TextInputAction.send,
+                    maxLines: 3,
+                    textInputAction: TextInputAction.search,
                     onSubmitted: (_) => _investigate(),
                     decoration: InputDecoration(
-                      hintText: 'Pesquisar em fontes públicas…',
+                      hintText: _hintForType(),
+                      hintStyle: const TextStyle(color: Color(0xFF72818F), fontSize: 13),
                       filled: true,
-                      fillColor: const Color(0xFF111B2A),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                      fillColor: _panel,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: _line)),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: _accent)),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                IconButton.filled(onPressed: _busy ? null : _investigate, icon: const Icon(Icons.search), tooltip: 'Investigar'),
+                const SizedBox(width: 9),
+                SizedBox(
+                  height: 48,
+                  width: 48,
+                  child: FilledButton(
+                    onPressed: _busy ? null : _investigate,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _accent,
+                      foregroundColor: const Color(0xFF11170B),
+                      padding: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF11170B))) : const Icon(Icons.arrow_upward_rounded),
+                  ),
+                ),
               ],
             ),
           ),
