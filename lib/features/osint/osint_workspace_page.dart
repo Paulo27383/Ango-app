@@ -20,7 +20,7 @@ class _OsintWorkspacePageState extends State<OsintWorkspacePage> {
   late final DuckDuckGoSearchService _web;
   late final OsintInvestigationService _osint;
   String _kind = 'utilizador';
-  AssistantReply? _report;
+  OsintResult? _report;
   bool _busy = false;
   String? _error;
 
