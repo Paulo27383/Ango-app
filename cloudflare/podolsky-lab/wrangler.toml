@@ -1,0 +1,10 @@
+name = "podolsky-social-lab"
+main = "src/index.js"
+compatibility_date = "2026-12-17"
+
+[[kv_namespaces]]
+binding = "PODOLSKY_EVENTS"
+id = "REPLACE_WITH_CLOUDFLARE_KV_NAMESPACE_ID"
+
+[vars]
+APP_MODE = "training"
