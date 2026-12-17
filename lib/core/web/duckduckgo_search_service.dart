@@ -3,25 +3,17 @@ import 'dart:convert';
 import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 
-import '../assistant/assistant_engine.dart';
-import '../assistant/assistant_request.dart';
+import '../osint/osint_result.dart';
 import '../network/network_access.dart';
 
 /// Lightweight public web search. Sends only the current prompt to DuckDuckGo.
-class DuckDuckGoSearchService implements AssistantProviderService {
+class DuckDuckGoSearchService {
   DuckDuckGoSearchService({http.Client? client})
       : _client = client ?? http.Client();
 
   final http.Client _client;
 
-  @override
-  bool get isReady => true;
-
-  @override
-  Future<AssistantReply> answer(
-    String prompt, {
-    List<AssistantContextMessage> history = const <AssistantContextMessage>[],
-  }) async {
+  Future<OsintResult> answer(String prompt) async {
     if (!await NetworkAccess.isAvailable()) {
       throw StateError(
         'Sem ligação à Internet. Liga o Wi-Fi ou os dados móveis e tenta novamente.',
@@ -96,7 +88,7 @@ class DuckDuckGoSearchService implements AssistantProviderService {
       ..writeln()
       ..write(results.join('\n\n'));
 
-    return AssistantReply(text: answer.toString(), sources: sources);
+    return OsintResult(text: answer.toString(), sources: sources);
   }
 
   Uri? _resolveResultUrl(String value) {
