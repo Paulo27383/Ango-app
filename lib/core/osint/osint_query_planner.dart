@@ -70,6 +70,18 @@ class OsintQueryPlanner {
     );
   }
 
+  OsintSearchPlan publicSearch(String query) {
+    final value = query.trim();
+    if (value.isEmpty || value.length > 180) {
+      throw ArgumentError('A pesquisa deve ter entre 1 e 180 caracteres.');
+    }
+    return OsintSearchPlan(
+      subject: value,
+      scope: 'Pesquisa em páginas públicas indexadas. Os resultados são pistas, não prova de identidade nem confirmação de alegações.',
+      queries: [value, '\"$value\"'],
+    );
+  }
+
   OsintSearchPlan imageWebReferences(String description) {
     final clue = description.trim();
     if (clue.isEmpty) throw ArgumentError('Descreve a imagem ou os elementos visíveis.');
