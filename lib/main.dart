@@ -9,6 +9,7 @@ import 'core/memory/conversation_store.dart';
 import 'core/osint/osint_investigation_service.dart';
 import 'core/web/duckduckgo_search_service.dart';
 import 'features/osint/osint_workspace_page.dart';
+import 'features/browser/form_assist_page.dart';
 
 const _background = Color(0xFF080B10);
 const _panel = Color(0xFF111821);
@@ -293,6 +294,11 @@ class _OsintHomePageState extends State<OsintHomePage> {
         ],
       ),
       actions: [
+        IconButton(
+          tooltip: 'Assistente de formulários',
+          icon: const Icon(Icons.assignment_outlined, color: _muted),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FormAssistPage())),
+        ),
         IconButton(
           tooltip: 'Módulos OSINT',
           icon: const Icon(Icons.grid_view_rounded, color: _muted),
