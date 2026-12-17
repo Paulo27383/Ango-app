@@ -1,27 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 
-// Flutter 3.50 marks the umbrella Material library as deprecated during its package migration.
-// Keep the stable Material widgets until the replacement package is available to this app.
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter_tts/flutter_tts.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:url_launcher/url_launcher.dart';
 
-import 'core/agent/android_agent_service.dart';
-import 'core/ai/remote_assistant_service.dart';
-import 'core/assistant/assistant_engine.dart';
-import 'core/assistant/assistant_request.dart';
 import 'core/memory/conversation_store.dart';
-import 'core/memory/local_memory_store.dart';
-import 'core/network/network_access.dart';
-import 'features/osint/osint_workspace_page.dart';
-import 'features/memory/memory_workspace_page.dart';
 import 'core/osint/osint_investigation_service.dart';
-import 'core/osint/osint_image_metadata_service.dart';
-import 'core/osint/reverse_image_search_service.dart';
 import 'core/web/duckduckgo_search_service.dart';
+import 'features/osint/osint_workspace_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,1115 +19,240 @@ class PodolskyApp extends StatelessWidget {
   const PodolskyApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'PODOLSKY',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF070A12),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF8BE9FF),
-          secondary: Color(0xFFB39DFF),
-          surface: Color(0xFF101827),
-        ),
-        useMaterial3: true,
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'PODOLSKY OSINT',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: const Color(0xFF070A12),
+      colorScheme: const ColorScheme.dark(
+        primary: Color(0xFF8BE9FF),
+        secondary: Color(0xFFB39DFF),
+        surface: Color(0xFF101827),
       ),
-      home: const AssistantHomePage(),
-    );
-  }
+      useMaterial3: true,
+    ),
+    home: const OsintHomePage(),
+  );
 }
 
-enum AssistantState { idle, listening, thinking, speaking }
-
-class AssistantHomePage extends StatefulWidget {
-  const AssistantHomePage({
-    super.key,
-    this.initializeDeviceServices = true,
-  });
-
-  /// Allows widget tests to render the UI without invoking Android plugins.
+class OsintHomePage extends StatefulWidget {
+  const OsintHomePage({super.key, this.initializeDeviceServices = true});
   final bool initializeDeviceServices;
 
   @override
-  State<AssistantHomePage> createState() => _AssistantHomePageState();
+  State<OsintHomePage> createState() => _OsintHomePageState();
 }
 
-class _AssistantHomePageState extends State<AssistantHomePage>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final RemoteAssistantService _remoteService;
-  late final DuckDuckGoSearchService _webService;
-  late final OsintInvestigationService _osintService;
-  late final ReverseImageSearchService _reverseImageService;
-  late final AssistantEngine _engine;
-
-  final ConversationStore _memory = ConversationStore();
-  final LocalMemoryStore _approvedMemoryStore = LocalMemoryStore();
-  bool _includeApprovedMemory = false;
-  final AndroidAgentService _agent = AndroidAgentService();
-  final FlutterTts _tts = FlutterTts();
-  final stt.SpeechToText _speech = stt.SpeechToText();
-  final TextEditingController _messageController = TextEditingController();
-  final ImagePicker _imagePicker = ImagePicker();
-
-  AssistantState _state = AssistantState.idle;
+class _OsintHomePageState extends State<OsintHomePage> {
+  final _controller = TextEditingController();
+  final _history = ConversationStore();
+  final _speech = stt.SpeechToText();
+  late final DuckDuckGoSearchService _web;
+  late final OsintInvestigationService _osint;
   List<ConversationMessage> _messages = [];
   bool _busy = false;
   bool _speechReady = false;
-  bool _ttsSpeaking = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2400),
-    )..repeat();
-    _remoteService = RemoteAssistantService();
-    _webService = DuckDuckGoSearchService();
-    _osintService = OsintInvestigationService(_webService);
-    _reverseImageService = ReverseImageSearchService();
-    _engine = AssistantEngine(
-      router: const AssistantRequestRouter(),
-      remoteService: _remoteService,
-      webService: _webService,
-    );
-    if (widget.initializeDeviceServices) {
-      unawaited(_loadHistory());
-      unawaited(_loadRemoteConfiguration());
-    }
-    if (widget.initializeDeviceServices) {
-      _tts.setCompletionHandler(() {
-        if (mounted) setState(() => _ttsSpeaking = false);
-      });
-      _tts.setErrorHandler((_) {
-        if (mounted) setState(() => _ttsSpeaking = false);
-      });
-    }
+    _web = DuckDuckGoSearchService();
+    _osint = OsintInvestigationService(_web);
+    if (widget.initializeDeviceServices) unawaited(_loadHistory());
   }
 
   Future<void> _loadHistory() async {
     try {
-      final history = await _memory.recent();
-      if (mounted) setState(() => _messages = history);
+      final messages = await _history.recent();
+      if (mounted) setState(() => _messages = messages);
+    } catch (_) {}
+  }
+
+  Future<void> _save(String role, String text, [List<Uri> sources = const []]) async {
+    final message = ConversationMessage(role: role, content: text, createdAt: DateTime.now(), sources: sources);
+    if (!widget.initializeDeviceServices) {
+      if (mounted) setState(() => _messages = [..._messages, message]);
+      return;
+    }
+    try {
+      await _history.save(message);
+    } catch (_) {}
+    if (mounted) setState(() => _messages = [..._messages, message]);
+  }
+
+  String _buildCommand(String input) {
+    final value = input.trim();
+    if (value.toLowerCase().startsWith('osint ')) return value;
+    if (InternetAddress.tryParse(value) != null) return 'OSINT IP: $value';
+    final domain = RegExp(r'^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$', caseSensitive: false);
+    if (domain.hasMatch(value)) return 'OSINT domínio: $value';
+    if (RegExp(r'^@?[A-Za-z0-9._-]{1,64}$').hasMatch(value)) return 'OSINT utilizador: $value';
+    return 'OSINT pesquisa: $value';
+  }
+
+  Future<void> _investigate() async {
+    final input = _controller.text.trim();
+    if (input.isEmpty || _busy) return;
+    FocusScope.of(context).unfocus();
+    _controller.clear();
+    setState(() => _busy = true);
+    await _save('user', input);
+    try {
+      final result = await _osint.investigate(_buildCommand(input));
+      await _save('assistant', result.text, result.sources);
     } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Memória local indisponível: $error')),
-        );
-      }
+      await _save('assistant', 'A investigação OSINT não foi concluída: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _saveMessage(ConversationMessage message) async {
-    if (!widget.initializeDeviceServices) return;
+  Future<void> _toggleSpeech() async {
+    if (_speech.isListening) {
+      await _speech.stop();
+      return;
+    }
     try {
-      await _memory.save(message);
-      if (mounted) {
-        setState(() => _messages = [..._messages, message]);
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Não foi possível guardar a conversa: $error')),
+      if (!_speechReady) {
+        _speechReady = await _speech.initialize(
+          onError: (error) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Voz indisponível: ${error.errorMsg}')));
+          },
         );
       }
+      if (!_speechReady) return;
+      final locales = await _speech.locales();
+      String? localeId;
+      for (final locale in locales) {
+        if (locale.localeId.toLowerCase().startsWith('pt')) { localeId = locale.localeId; break; }
+      }
+      await _speech.listen(
+        localeId: localeId,
+        onResult: (result) {
+          if (mounted) setState(() => _controller.text = result.recognizedWords);
+        },
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Não foi possível iniciar a voz: $error')));
     }
+  }
+
+  Future<void> _clearHistory() async {
+    await _history.clear();
+    if (mounted) setState(() => _messages = []);
   }
 
   @override
   void dispose() {
     _controller.dispose();
-    _messageController.dispose();
-    _webService.dispose();
-    _osintService.dispose();
-    _reverseImageService.dispose();
-    _remoteService.dispose();
+    _web.dispose();
+    _osint.dispose();
     if (widget.initializeDeviceServices) {
-      if (_speechReady) unawaited(_speech.stop());
-      if (_ttsSpeaking) unawaited(_tts.stop());
-      unawaited(_memory.close());
+      unawaited(_speech.stop());
+      unawaited(_history.close());
     }
     super.dispose();
   }
 
-  String get _statusText {
-    switch (_state) {
-      case AssistantState.idle:
-        return 'À tua espera';
-      case AssistantState.listening:
-        return 'A ouvir';
-      case AssistantState.thinking:
-        return 'A pensar';
-      case AssistantState.speaking:
-        return 'A responder';
-    }
-  }
-
-  Future<bool> _hasInternet() => NetworkAccess.isAvailable();
-
-  Future<bool> _confirmAction(AndroidActionProposal proposal) async {
-    return await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Confirmar ação Android'),
-            content: Text(
-              '${proposal.description}.\n\n'
-              'A PODOLSKY vai apenas abrir a aplicação correspondente. '
-              'Não fará chamadas nem enviará mensagens por ti.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancelar'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Confirmar e abrir'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-  }
-
-
-  Future<void> _pickImageForAnalysis() async {
-    if (_busy) return;
-    try {
-      final picked = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 100,
-      );
-      if (picked == null || !mounted) return;
-
-      setState(() {
-        _busy = true;
-        _state = AssistantState.thinking;
-      });
-      await _saveMessage(
-        ConversationMessage(
-          role: 'user',
-          content: 'Fotografia seleccionada para análise local.',
-          createdAt: DateTime.now(),
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('PODOLSKY · OSINT', style: TextStyle(letterSpacing: 1.5, fontWeight: FontWeight.w700)),
+      actions: [
+        IconButton(
+          tooltip: 'Ferramentas OSINT',
+          icon: const Icon(Icons.travel_explore_rounded),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OsintWorkspacePage())),
         ),
-      );
-      final bytes = await picked.readAsBytes();
-      const metadataService = OsintImageMetadataService();
-      final report = metadataService.createReport(bytes);
-      await _saveMessage(
-        ConversationMessage(
-          role: 'assistant',
-          content: report,
-          createdAt: DateTime.now(),
+        PopupMenuButton<String>(
+          onSelected: (value) { if (value == 'clear') _clearHistory(); },
+          itemBuilder: (_) => const [PopupMenuItem(value: 'clear', child: Text('Apagar histórico'))],
         ),
-      );
-      final consent = await _confirmReverseImageUpload();
-      if (consent && mounted) {
-        final reverseReport = await _reverseImageService.search(
-          imageBytes: bytes,
-          fileName: picked.name,
-          mimeType: picked.mimeType ?? _mimeTypeFromName(picked.name),
-        );
-        await _saveMessage(
-          ConversationMessage(
-            role: 'assistant',
-            content: reverseReport,
-            createdAt: DateTime.now(),
-          ),
-        );
-      }
-    } catch (error) {
-      await _saveMessage(
-        ConversationMessage(
-          role: 'assistant',
-          content: 'Não foi possível analisar a fotografia: $error',
-          createdAt: DateTime.now(),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _state = AssistantState.idle;
-        });
-      }
-    }
-  }
-
-  String _mimeTypeFromName(String name) {
-    final extension = name.split('.').last.toLowerCase();
-    return switch (extension) {
-      'png' => 'image/png',
-      'webp' => 'image/webp',
-      'gif' => 'image/gif',
-      _ => 'image/jpeg',
-    };
-  }
-
-  Future<bool> _confirmReverseImageUpload() async {
-    return await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Pesquisar esta imagem na Internet?'),
-            content: const Text(
-              'Se continuares, a fotografia seleccionada será enviada à Google Cloud Vision para procurar correspondências, imagens semelhantes e páginas públicas onde aparece. '
-              'A PODOLSKY não grava a fotografia em armazenamento permanente; o processamento do upload pode usar um buffer temporário. O fornecedor externo irá processá-la segundo as condições do Google Cloud. '
-              'A pesquisa não identifica pessoas nem prova que duas imagens representam a mesma pessoa.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Só análise local'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Enviar e pesquisar'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-  }
-
-  Future<List<String>?> _confirmApprovedMemoryUse() async {
-    final entries = await _approvedMemoryStore.list();
-    if (entries.isEmpty) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Ainda não tens memórias aprovadas para usar.')),
-        );
-      }
-      return null;
-    }
-    if (!mounted) return null;
-    final approved = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Enviar memórias ao cérebro na nuvem?'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
+      ],
+    ),
+    body: SafeArea(
+      child: Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 14, 20, 10),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'O texto abaixo será incluído apenas nesta mensagem e enviado ao servidor de IA que configuraste. Não será enviado à pesquisa web. Confirma que confias nesse servidor.',
-                ),
-                const SizedBox(height: 12),
-                for (final entry in entries.take(20))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text('• ${entry.content}'),
-                  ),
-                if (entries.length > 20)
-                  Text('Mais ${entries.length - 20} memórias não serão incluídas.'),
+                Text('CENTRO DE INVESTIGAÇÃO DIGITAL', textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: 1)),
+                SizedBox(height: 6),
+                Text('Pesquisa em fontes públicas: utilizadores, domínios, IPs e termos de investigação.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF9EADC0), height: 1.4)),
               ],
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Não enviar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Autorizar nesta mensagem'),
-          ),
-        ],
-      ),
-    );
-    if (approved != true) return null;
-    return entries.take(20).map((entry) => entry.content).toList(growable: false);
-  }
-
-  Future<void> _sendText() async {
-    final message = _messageController.text.trim();
-    if (message.isEmpty || _busy) return;
-    List<String> approvedMemoryContext = const [];
-    if (_includeApprovedMemory) {
-      try {
-        final selected = await _confirmApprovedMemoryUse();
-        if (selected == null) {
-          if (mounted) setState(() => _includeApprovedMemory = false);
-          return;
-        }
-        approvedMemoryContext = selected;
-      } catch (error) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Não foi possível ler a memória aprovada: $error')),
-          );
-          setState(() => _includeApprovedMemory = false);
-        }
-        return;
-      }
-    }
-    if (!mounted) return;
-    FocusScope.of(context).unfocus();
-    _messageController.clear();
-
-    setState(() {
-      _busy = true;
-      _state = AssistantState.thinking;
-      _includeApprovedMemory = false;
-    });
-
-    final contextHistory = _messages
-        .where((item) => item.role == 'user' || item.role == 'assistant')
-        .toList(growable: false);
-    final recentContext = contextHistory.length > 6
-        ? contextHistory.skip(contextHistory.length - 6)
-        : contextHistory;
-
-    await _saveMessage(
-      ConversationMessage(
-        role: 'user',
-        content: message,
-        createdAt: DateTime.now(),
-      ),
-    );
-
-    if (message.toLowerCase().startsWith('osint utilizador:') ||
-        message.toLowerCase().startsWith('osint username:') ||
-        message.toLowerCase().startsWith('osint domínio:') ||
-        message.toLowerCase().startsWith('osint dominio:') ||
-        message.toLowerCase().startsWith('osint ip:') ||
-        message.toLowerCase().startsWith('osint imagem:') ||
-        message.toLowerCase().startsWith('osint image:')) {
-      try {
-        final report = await _osintService.investigate(message);
-        await _saveMessage(
-          ConversationMessage(
-            role: 'assistant',
-            content: report.text,
-            createdAt: DateTime.now(),
-            sources: report.sources,
-          ),
-        );
-      } catch (error) {
-        await _saveMessage(
-          ConversationMessage(
-            role: 'assistant',
-            content: 'A investigação OSINT não foi concluída: $error',
-            createdAt: DateTime.now(),
-          ),
-        );
-      }
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _state = AssistantState.idle;
-        });
-      }
-      return;
-    }
-
-    final proposal = _agent.propose(message);
-    if (proposal != null) {
-      try {
-        final confirmed = await _confirmAction(proposal);
-        if (confirmed) {
-          final needsInternet = proposal.type == AndroidActionType.maps ||
-              proposal.type == AndroidActionType.website;
-          final internetAvailable = !needsInternet || await _hasInternet();
-          final opened = internetAvailable
-              ? await _agent.execute(proposal)
-              : false;
-          await _saveMessage(
-            ConversationMessage(
-              role: 'assistant',
-              content: !internetAvailable
-                  ? 'Ação bloqueada: não existe ligação à Internet. Liga o Wi-Fi ou os dados móveis.'
-                  : opened
-                      ? 'Ação autorizada: ${proposal.description}.'
-                      : 'O Android não conseguiu abrir a aplicação solicitada.',
-              createdAt: DateTime.now(),
-            ),
-          );
-        } else {
-          await _saveMessage(
-            ConversationMessage(
-              role: 'assistant',
-              content: 'Ação cancelada. Não foi executada nenhuma operação.',
-              createdAt: DateTime.now(),
-            ),
-          );
-        }
-      } catch (error) {
-        await _saveMessage(
-          ConversationMessage(
-            role: 'assistant',
-            content: 'Não foi possível executar a ação: $error',
-            createdAt: DateTime.now(),
-          ),
-        );
-      }
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _state = AssistantState.idle;
-        });
-      }
-      return;
-    }
-
-    try {
-      final reply = await _engine.respond(
-        AssistantRequest(
-          text: message,
-          allowWebSearch: true,
-          approvedMemory: approvedMemoryContext,
-          history: recentContext
-              .map(
-                (item) => AssistantContextMessage(
-                  role: item.role,
-                  content: item.content,
-                ),
-              )
-              .toList(growable: false),
-        ),
-      );
-      final assistantMessage = ConversationMessage(
-        role: 'assistant',
-        content: reply.text,
-        createdAt: DateTime.now(),
-        sources: reply.sources,
-      );
-      await _saveMessage(assistantMessage);
-      if (!mounted) return;
-      setState(() {
-        _state = AssistantState.speaking;
-        _busy = false;
-      });
-      if (reply.usedFallback) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'A pesquisa online não ficou disponível; apresenta-se a lista de resultados sem síntese da IA.',
-            ),
-          ),
-        );
-      }
-    } catch (error) {
-      final messageText = error.toString().contains('ligação à Internet')
-          ? 'Não existe ligação à Internet. Liga o Wi-Fi ou os dados móveis e tenta novamente.'
-          : 'Não consegui obter resposta do motor PODOLSKY. Confirma se o servidor de IA está configurado e acessível.\n\nDetalhe: $error';
-      await _saveMessage(
-        ConversationMessage(
-          role: 'assistant',
-          content: messageText,
-          createdAt: DateTime.now(),
-        ),
-      );
-      if (!mounted) return;
-      setState(() {
-        _state = AssistantState.idle;
-        _busy = false;
-      });
-    }
-  }
-
-  Future<void> _toggleListening() async {
-    if (_speech.isListening) {
-      await _speech.stop();
-      if (mounted) setState(() => _state = AssistantState.idle);
-      return;
-    }
-
-    try {
-      // Android may use an installed offline recognizer or a network service.
-      // Do not block microphone use merely because the device is offline.
-      if (!_speechReady) {
-        _speechReady = await _speech.initialize(
-          onStatus: (status) {
-            if (!mounted) return;
-            setState(() {
-              _state = status == 'listening'
-                  ? AssistantState.listening
-                  : AssistantState.idle;
-            });
-          },
-          onError: (error) {
-            if (!mounted) return;
-            setState(() => _state = AssistantState.idle);
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Reconhecimento de voz: ${error.errorMsg}')),
-            );
-          },
-        );
-      }
-      if (!_speechReady) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('O reconhecimento de voz não está disponível neste aparelho.'),
-            ),
-          );
-        }
-        return;
-      }
-      String? portugueseLocale;
-      for (final locale in await _speech.locales()) {
-        if (locale.localeId.toLowerCase().startsWith('pt')) {
-          portugueseLocale = locale.localeId;
-          break;
-        }
-      }
-      final internetAvailable = await _hasInternet();
-      await _speech.listen(
-        listenOptions: stt.SpeechListenOptions(
-          localeId: portugueseLocale,
-          onDevice: !internetAvailable,
-        ),
-        onResult: (result) {
-          if (!mounted) return;
-          setState(() {
-            _messageController.text = result.recognizedWords;
-            _messageController.selection = TextSelection.collapsed(
-              offset: _messageController.text.length,
-            );
-          });
-        },
-      );
-      if (mounted) setState(() => _state = AssistantState.listening);
-    } catch (error) {
-      if (mounted) {
-        setState(() => _state = AssistantState.idle);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Não foi possível iniciar o microfone: $error')),
-        );
-      }
-    }
-  }
-
-  String get _latestAssistantText {
-    for (final message in _messages.reversed) {
-      if (message.role == 'assistant') return message.content;
-    }
-    return '';
-  }
-
-  Future<void> _toggleSpeechOutput() async {
-    if (_ttsSpeaking) {
-      await _tts.stop();
-      if (mounted) setState(() => _ttsSpeaking = false);
-      return;
-    }
-    final text = _latestAssistantText;
-    if (text.isEmpty) return;
-    try {
-      // Android TTS engines can use a downloaded offline voice or a network voice.
-      // Let the installed system engine decide; do not require Internet here.
-      await _tts.setLanguage('pt-PT');
-      await _tts.setSpeechRate(0.48);
-      if (mounted) setState(() => _ttsSpeaking = true);
-      await _tts.speak(text);
-    } catch (error) {
-      if (mounted) {
-        setState(() => _ttsSpeaking = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Síntese de voz indisponível: $error')),
-        );
-      }
-    }
-  }
-
-  Future<void> _clearMemory() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Apagar memória local?'),
-        content: const Text(
-          'Isto apaga o histórico de conversas guardado neste telefone. '
-          'A ação não pode ser desfeita.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Apagar histórico'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    await _memory.clear();
-    if (mounted) setState(() => _messages = []);
-  }
-
-  Future<void> _loadRemoteConfiguration() async {
-    try {
-      await _remoteService.loadConfiguration();
-      if (mounted) setState(() {});
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Configuração segura indisponível: $error')),
-        );
-      }
-    }
-  }
-
-  Future<void> _configureRemoteService() async {
-    final urlController = TextEditingController(
-      text: _remoteService.configuredBaseUrl,
-    );
-    final tokenController = TextEditingController();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Ligar ao cérebro na nuvem'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: urlController,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                decoration: const InputDecoration(
-                  labelText: 'Endereço HTTPS do servidor',
-                  hintText: 'https://servidor.example',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: tokenController,
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: const InputDecoration(
-                  labelText: 'Token de acesso',
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'O token é guardado no armazenamento seguro do Android e não é incorporado no APK. Só introduzas um token de um servidor que controlas ou em que confias.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF8292A8)),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Guardar'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      try {
-        await _remoteService.configure(
-          baseUrl: urlController.text,
-          accessToken: tokenController.text,
-        );
-        if (mounted) {
-          setState(() {});
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('A configuração foi guardada com segurança.')),
-          );
-        }
-      } catch (error) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Configuração inválida: $error')),
-          );
-        }
-      }
-    }
-    urlController.dispose();
-    tokenController.dispose();
-  }
-
-  void _showSettings() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: const Color(0xFF101827),
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 18, 22, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'PODOLSKY',
-                style: TextStyle(letterSpacing: 2, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                _remoteService.isReady
-                    ? 'Motor remoto configurado'
-                    : 'Motor de IA ainda não configurado',
-                style: const TextStyle(color: Color(0xFFB7C8DA)),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'A aplicação não descarrega modelos. A inteligência depende de um servidor PODOLSKY compatível, configurado sem expor chaves secretas no código.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF8292A8)),
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.cloud_outlined),
-                title: const Text('Configurar servidor de IA'),
-                subtitle: Text(
-                  _remoteService.isReady
-                      ? 'Endereço e token guardados no dispositivo'
-                      : 'Introduz o endereço e o token do teu servidor',
-                ),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _configureRemoteService();
-                },
-              ),
-              if (_remoteService.isReady)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.cloud_off_outlined),
-                  title: const Text('Desligar servidor de IA'),
-                  onTap: () async {
-                    Navigator.pop(sheetContext);
-                    await _remoteService.clearConfiguration();
-                    if (mounted) setState(() {});
+          Expanded(
+            child: _messages.isEmpty
+              ? const Center(child: Padding(padding: EdgeInsets.all(28), child: Text('Escreve um IP, domínio, nome de utilizador ou assunto para iniciar uma investigação OSINT.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF8292A8), fontSize: 15, height: 1.5))))
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  itemCount: _messages.length,
+                  itemBuilder: (context, index) {
+                    final message = _messages[index];
+                    final isUser = message.role == 'user';
+                    return Align(
+                      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.symmetric(vertical: 6),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: isUser ? const Color(0xFF163044) : const Color(0xFF101827),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFF26384C)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(isUser ? 'PESQUISA' : 'RELATÓRIO OSINT', style: const TextStyle(color: Color(0xFF8BE9FF), fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1)),
+                            const SizedBox(height: 8),
+                            SelectableText(message.content, style: const TextStyle(height: 1.45, fontSize: 14)),
+                            for (final source in message.sources)
+                              TextButton.icon(
+                                onPressed: () => launchUrl(source, mode: LaunchMode.externalApplication),
+                                icon: const Icon(Icons.open_in_new, size: 15),
+                                label: Text(source.host, overflow: TextOverflow.ellipsis),
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
                   },
                 ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.delete_outline),
-                title: const Text('Apagar memória local'),
-                subtitle: const Text('Remove o histórico guardado neste telefone'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _clearMemory();
-                },
-              ),
-              const Text(
-                'O reconhecimento de voz usa o serviço disponibilizado pelo Android e pode consumir dados móveis. A síntese de voz depende da voz instalada no telefone.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF8292A8)),
-              ),
-            ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _messageBubble(ConversationMessage message) {
-    final isUser = message.role == 'user';
-    return Align(
-      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 340),
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: isUser ? const Color(0xFF1B3450) : const Color(0xFF111B2A),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0x334F7799)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SelectableText(
-              message.content,
-              style: const TextStyle(height: 1.45, fontSize: 16),
-            ),
-            if (message.sources.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              const Text(
-                'Fontes',
-                style: TextStyle(
-                  color: Color(0xFF8BE9FF),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              for (final source in message.sources)
-                TextButton(
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    alignment: Alignment.centerLeft,
-                  ),
-                  onPressed: () => launchUrl(
-                    source,
-                    mode: LaunchMode.externalApplication,
-                  ),
-                  child: Text(
-                    source.host,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      center: const Alignment(0, -0.12),
-                      radius: 0.9,
-                      colors: [
-                        const Color(0xFF14263D).withValues(alpha: 0.55),
-                        const Color(0xFF070A12),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Column(
+          if (_busy) const LinearProgressIndicator(minHeight: 2),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
+            child: Row(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 18, 16, 0),
-                  child: Row(
-                    children: [
-                      const Text(
-                        'PODOLSKY',
-                        style: TextStyle(
-                          letterSpacing: 4,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        tooltip: 'Ouvir última resposta',
-                        onPressed: _messages.any((m) => m.role == 'assistant')
-                            ? _toggleSpeechOutput
-                            : null,
-                        icon: Icon(
-                          _ttsSpeaking ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Investigação OSINT',
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const OsintWorkspacePage(),
-                          ),
-                        ),
-                        icon: const Icon(Icons.travel_explore_rounded),
-                      ),
-                      IconButton(
-                        tooltip: 'Memória aprovada',
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const MemoryWorkspacePage(),
-                          ),
-                        ),
-                        icon: const Icon(Icons.lock_outline_rounded),
-                      ),
-                      IconButton(
-                        tooltip: 'Definições',
-                        onPressed: _showSettings,
-                        icon: const Icon(Icons.tune_rounded),
-                      ),
-                    ],
-                  ),
-                ),
-                const Spacer(),
-                SizedBox(
-                  width: 290,
-                  height: 290,
-                  child: AnimatedBuilder(
-                    animation: _controller,
-                    builder: (context, child) => CustomPaint(
-                      painter: WavePainter(
-                        progress: _controller.value,
-                        state: _state,
-                      ),
+                IconButton.filledTonal(onPressed: _busy ? null : _toggleSpeech, icon: Icon(_speech.isListening ? Icons.mic : Icons.mic_none), tooltip: 'Ditado por voz'),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    minLines: 1,
+                    maxLines: 4,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => _investigate(),
+                    decoration: InputDecoration(
+                      hintText: 'Pesquisar em fontes públicas…',
+                      filled: true,
+                      fillColor: const Color(0xFF111B2A),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
                     ),
                   ),
                 ),
-                const SizedBox(height: 24),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 250),
-                  child: Text(
-                    _statusText,
-                    key: ValueKey(_statusText),
-                    style: const TextStyle(
-                      fontSize: 17,
-                      letterSpacing: 1.2,
-                      color: Color(0xFFDCEBFA),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'A tua assistente, num só lugar.',
-                  style: TextStyle(color: Color(0xFF8292A8), fontSize: 13),
-                ),
-                if (_messages.isNotEmpty)
-                  Expanded(
-                    child: ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
-                      itemCount: _messages.length,
-                      itemBuilder: (context, index) =>
-                          _messageBubble(_messages[index]),
-                    ),
-                  )
-                else
-                  const Spacer(),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 0, 22, 4),
-                  child: CheckboxListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    value: _includeApprovedMemory,
-                    onChanged: _busy
-                        ? null
-                        : (value) => setState(
-                              () => _includeApprovedMemory = value ?? false,
-                            ),
-                    controlAffinity: ListTileControlAffinity.leading,
-                    title: const Text(
-                      'Usar memórias aprovadas nesta mensagem',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                    subtitle: const Text(
-                      'Só serão enviadas após confirmação explícita.',
-                      style: TextStyle(fontSize: 11, color: Color(0xFF8292A8)),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Analisar fotografia',
-                        onPressed: _busy ? null : _pickImageForAnalysis,
-                        icon: const Icon(Icons.image_search_rounded),
-                      ),
-                      IconButton.filledTonal(
-                        tooltip: _speech.isListening ? 'Parar de ouvir' : 'Falar',
-                        onPressed: _busy ? null : _toggleListening,
-                        icon: Icon(
-                          _speech.isListening
-                              ? Icons.mic_rounded
-                              : Icons.mic_none_rounded,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: _messageController,
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => _sendText(),
-                          decoration: InputDecoration(
-                            hintText: 'Escreve ou fala uma mensagem…',
-                            filled: true,
-                            fillColor: const Color(0xFF111B2A),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 14,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(28),
-                              borderSide: BorderSide.none,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        tooltip: 'Enviar',
-                        onPressed: _busy ? null : _sendText,
-                        icon: const Icon(Icons.arrow_upward_rounded),
-                      ),
-                    ],
-                  ),
-                ),
+                const SizedBox(width: 8),
+                IconButton.filled(onPressed: _busy ? null : _investigate, icon: const Icon(Icons.search), tooltip: 'Investigar'),
               ],
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class WavePainter extends CustomPainter {
-  WavePainter({required this.progress, required this.state});
-
-  final double progress;
-  final AssistantState state;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final intensity = switch (state) {
-      AssistantState.idle => 0.55,
-      AssistantState.listening => 1.0,
-      AssistantState.thinking => 0.78,
-      AssistantState.speaking => 0.92,
-    };
-
-    for (var ring = 0; ring < 7; ring++) {
-      final phase = (progress * 2 * 3.141592653589793) + ring * 0.72;
-      final base = 42.0 + ring * 13.0;
-      final pulse = (1 + _sin(phase)) * 7 * intensity;
-      final radius = base + pulse;
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = ring == 0 ? 2.2 : 1.15
-        ..color = Color.lerp(
-          const Color(0xFF73E5FF),
-          const Color(0xFFB49AFF),
-          ring / 6,
-        )!.withValues(alpha: (0.34 - ring * 0.035) * intensity);
-      canvas.drawCircle(center, radius, paint);
-    }
-
-    final glow = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          const Color(0xFF8BE9FF).withValues(alpha: 0.28 * intensity),
-          const Color(0xFF8BE9FF).withValues(alpha: 0.02),
-          Colors.transparent,
+          ),
         ],
-      ).createShader(Rect.fromCircle(center: center, radius: 78));
-    canvas.drawCircle(center, 78, glow);
-
-    final core = Paint()
-      ..shader = const RadialGradient(
-        colors: [Color(0xFFB7F4FF), Color(0xFF5A9EC4), Color(0xFF263B67)],
-      ).createShader(Rect.fromCircle(center: center, radius: 19));
-    canvas.drawCircle(center, 17 + 2 * intensity * _sin(progress * 6.28), core);
-  }
-
-  double _sin(double value) {
-    final x = value % (2 * 3.141592653589793);
-    final y = x > 3.141592653589793 ? x - 2 * 3.141592653589793 : x;
-    final y2 = y * y;
-    return y * (1 - y2 / 6 + y2 * y2 / 120);
-  }
-
-  @override
-  bool shouldRepaint(covariant WavePainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.state != state;
+      ),
+    ),
+  );
 }
