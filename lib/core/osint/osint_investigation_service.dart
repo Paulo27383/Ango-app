@@ -15,7 +15,7 @@ class OsintInvestigationService {
   final OsintQueryPlanner _planner = const OsintQueryPlanner();
   final OsintEvidenceLedger _ledger = const OsintEvidenceLedger();
 
-  Future<AssistantReply> investigate(String command) async {
+  Future<OsintResult> investigate(String command) async {
     final separator = command.indexOf(':');
     if (separator < 0) {
       throw ArgumentError(
@@ -82,7 +82,7 @@ class OsintInvestigationService {
           '${evidence.map((item) => '- ${item.source.host}: ${item.source}').join('\n')}';
     }
     final collectedAt = collectedAtDate.toIso8601String();
-    return AssistantReply(
+    return OsintResult(
       text: 'RELATÓRIO OSINT — ${plan.subject}\n'
           'Recolhido em (UTC): $collectedAt\n'
           'Método: pesquisa Web pública; para IPs, RDAP; para domínios, RDAP, DNS e certificados públicos.\n'
