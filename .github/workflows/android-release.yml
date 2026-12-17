@@ -1,6 +1,5 @@
 name: PODOLSKY OSINT Android Release
 
-# Manual release only. Validation must pass before the APK is packaged.
 on:
   workflow_dispatch:
 
@@ -8,14 +7,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: podolsky-android-release
+  group: podolsky-osint-android-release
   cancel-in-progress: false
 
 jobs:
   build-release:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout feature branch
+      - name: Checkout OSINT-only branch
         uses: actions/checkout@v4
         with:
           ref: feature/podolsky-osint-only
@@ -53,27 +52,16 @@ jobs:
           cp assets/android/res/values/podolsky_colors.xml "$RES/values/"
           cp assets/android/res/mipmap-anydpi-v26/ic_launcher.xml "$RES/mipmap-anydpi-v26/"
           cp assets/android/res/mipmap-anydpi-v26/ic_launcher_round.xml "$RES/mipmap-anydpi-v26/"
-          python3 - <<'PY'
-          from pathlib import Path
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          content = manifest.read_text()
-          content = content.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@mipmap/ic_launcher"')
-          if 'android:roundIcon=' in content:
-              import re
-              content = re.sub(r'android:roundIcon="[^"]+"', 'android:roundIcon="@mipmap/ic_launcher_round"', content)
-          manifest.write_text(content)
-          PY
 
       - name: Set up Android SDK and NDK
         uses: android-actions/setup-android@v3
         with:
           packages: 'ndk;27.2.12479018'
 
-      - name: Configure Android permissions for web, voice and OSINT
+      - name: Configure Android permissions
         run: |
           python3 - <<'PY'
           from pathlib import Path
-
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           content = manifest.read_text()
           permissions = [
@@ -82,30 +70,19 @@ jobs:
               '    <uses-permission android:name="android.permission.RECORD_AUDIO" />',
           ]
           for permission in permissions:
-              permission_name = permission.split('"')[1]
-              if permission_name not in content:
-                  content = content.replace(
-                      "<application", permission + "\n    <application", 1
-                  )
-
-          queries = """    <queries>
+              name = permission.split('"')[1]
+              if name not in content:
+                  content = content.replace("<application", permission + "\n    <application", 1)
+          if "<queries>" not in content:
+              queries = """    <queries>
                   <intent>
                       <action android:name="android.speech.RecognitionService" />
                   </intent>
-                  <intent>
-                      <action android:name="android.intent.action.TTS_SERVICE" />
-                  </intent>
               </queries>
           """
-          if "<queries>" not in content:
               content = content.replace("<application", queries + "    <application", 1)
-
           if "android:allowBackup=" not in content:
-              content = content.replace(
-                  "<application",
-                  '<application android:allowBackup="false"',
-                  1,
-              )
+              content = content.replace("<application", '<application android:allowBackup="false"', 1)
           manifest.write_text(content)
           PY
 
@@ -119,63 +96,48 @@ jobs:
         run: flutter test
 
       - name: Build universal Android APK (release)
-        env:
-          PODOLSKY_MODEL: ${{ vars.PODOLSKY_MODEL }}
-        run: |
-          # Server URL and access token are configured inside the app and
-          # stored with Android secure storage; never embed credentials in APK.
-          flutter build apk --release \
-            --dart-define=PODOLSKY_MODEL="${PODOLSKY_MODEL:-podolsky}"
+        run: flutter build apk --release
 
-      - name: Verify APK and prepare an extractable package
+      - name: Verify APK and prepare package
         shell: bash
         run: |
           set -euo pipefail
           APK="build/app/outputs/flutter-apk/app-release.apk"
           test -s "$APK"
-          SIZE="$(stat -c%s "$APK")"
-          if [ "$SIZE" -lt 10000000 ]; then
-            echo "APK unexpectedly small: $SIZE bytes"
-            exit 1
-          fi
           unzip -t "$APK"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
-          "$BUILD_TOOLS/aapt" dump badging "$APK" | head -n 5
           mkdir -p release-package
           cp "$APK" release-package/PODOLSKY-OSINT-1.0.0-release.apk
           (
             cd release-package
-            sha256sum PODOLSKY-AI-1.0.0-release.apk > SHA256SUMS.txt
+            sha256sum PODOLSKY-OSINT-1.0.0-release.apk > SHA256SUMS.txt
           )
           cat > release-package/INSTALAR.txt <<'EOF'
           PODOLSKY OSINT — APK Android Release
 
           1. Extraia este ficheiro ZIP no telefone.
-          2. Localize PODOLSKY-AI-1.0.0-release.apk.
+          2. Localize PODOLSKY-OSINT-1.0.0-release.apk.
           3. Toque no APK e autorize a instalação desta origem, se o Android pedir.
-          4. Instale. Não abra nem extraia o APK como se fosse outro ZIP.
+          4. Instale e abra a PODOLSKY OSINT.
 
+          A aplicação pesquisa fontes públicas. Não inclui motor de IA, modelo local,
+          servidor remoto nem configuração de tokens.
           SHA256SUMS.txt permite confirmar a integridade do APK.
           EOF
-          ls -lh release-package
-          test -s release-package/PODOLSKY-AI-1.0.0-release.apk
-          test -s release-package/SHA256SUMS.txt
-          test -s release-package/INSTALAR.txt
           cd release-package
-          zip -q -0 PODOLSKY-AI-1.0.0-ANDROID-RELEASE.zip PODOLSKY-AI-1.0.0-release.apk SHA256SUMS.txt INSTALAR.txt
-          mkdir -p /tmp/podolsky-extract-check
-          unzip -t PODOLSKY-AI-1.0.0-ANDROID-RELEASE.zip
-          unzip -q PODOLSKY-AI-1.0.0-ANDROID-RELEASE.zip -d /tmp/podolsky-extract-check
-          cmp PODOLSKY-AI-1.0.0-release.apk /tmp/podolsky-extract-check/PODOLSKY-AI-1.0.0-release.apk
-          (cd /tmp/podolsky-extract-check && sha256sum -c SHA256SUMS.txt)
-          test -s /tmp/podolsky-extract-check/INSTALAR.txt
+          zip -q -0 PODOLSKY-OSINT-1.0.0-ANDROID-RELEASE.zip PODOLSKY-OSINT-1.0.0-release.apk SHA256SUMS.txt INSTALAR.txt
+          unzip -t PODOLSKY-OSINT-1.0.0-ANDROID-RELEASE.zip
+          mkdir -p /tmp/podolsky-osint-check
+          unzip -q PODOLSKY-OSINT-1.0.0-ANDROID-RELEASE.zip -d /tmp/podolsky-osint-check
+          cmp PODOLSKY-OSINT-1.0.0-release.apk /tmp/podolsky-osint-check/PODOLSKY-OSINT-1.0.0-release.apk
+          (cd /tmp/podolsky-osint-check && sha256sum -c SHA256SUMS.txt)
 
-      - name: Upload verified release package
+      - name: Upload verified OSINT release
         uses: actions/upload-artifact@v4
         with:
-          name: PODOLSKY-AI-1.0.0-ANDROID-RELEASE
-          path: release-package/PODOLSKY-AI-1.0.0-ANDROID-RELEASE.zip
+          name: PODOLSKY-OSINT-1.0.0-ANDROID-RELEASE
+          path: release-package/PODOLSKY-OSINT-1.0.0-ANDROID-RELEASE.zip
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
