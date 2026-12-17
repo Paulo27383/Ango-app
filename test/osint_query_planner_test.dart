@@ -28,6 +28,15 @@ void main() {
     expect(() => planner.ipAddress('not-an-ip'), throwsArgumentError);
   });
 
+  test('builds bounded free-text public-source searches', () {
+    final plan = planner.publicSearch('investigação digital Angola');
+    expect(plan.subject, 'investigação digital Angola');
+    expect(plan.queries, hasLength(2));
+    expect(plan.scope, contains('páginas públicas'));
+    expect(() => planner.publicSearch(''), throwsArgumentError);
+    expect(() => planner.publicSearch('x' * 181), throwsArgumentError);
+  });
+
   test('image description search does not claim face identification', () {
     final plan = planner.imageWebReferences('edifício azul com torre');
     expect(plan.queries, isNotEmpty);
