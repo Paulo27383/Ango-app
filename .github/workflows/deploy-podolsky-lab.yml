@@ -1,0 +1,36 @@
+name: Deploy PODOLSKY Social Phishing Lab
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: feature/podolsky-osint-only
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Configure Worker admin token
+        working-directory: cloudflare/podolsky-lab
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PODOLSKY_LAB_ADMIN_TOKEN: ${{ secrets.PODOLSKY_LAB_ADMIN_TOKEN }}
+        run: |
+          test -n "$PODOLSKY_LAB_ADMIN_TOKEN"
+          npm install --global wrangler
+          printf '%s' "$PODOLSKY_LAB_ADMIN_TOKEN" | npx wrangler secret put ADMIN_TOKEN
+      - name: Deploy Worker
+        working-directory: cloudflare/podolsky-lab
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy
