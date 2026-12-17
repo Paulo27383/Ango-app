@@ -82,11 +82,11 @@ class OsintInvestigationService {
       return OsintEvidence.create(
         id: 'osint-${collectedAtDate.microsecondsSinceEpoch}-${entry.key}',
         claimKey: 'search-context:$kind:${plan.subject.toLowerCase()}',
-        statement: 'Referência pública consultada durante a pesquisa de "${plan.subject}".',
+        statement: 'Referência devolvida por uma consulta pública durante a pesquisa de "${plan.subject}".',
         source: entry.value,
         collectedAt: collectedAtDate,
         polarity: EvidencePolarity.contextOnly,
-        limitation: 'A consulta bem-sucedida a esta fonte não confirma uma alegação nem a identidade de qualquer pessoa.',
+        limitation: 'Em resultados do motor de busca, a página de destino não foi aberta nem verificada. A referência não confirma uma alegação nem a identidade de qualquer pessoa.',
       );
     }).toList(growable: false);
 
