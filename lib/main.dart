@@ -237,7 +237,7 @@ class _OsintHomePageState extends State<OsintHomePage> {
               Expanded(
                 child: Text(isQuery ? 'CONSULTA' : 'RESULTADO DA INVESTIGAÇÃO', style: const TextStyle(fontSize: 10, letterSpacing: 1.1, fontWeight: FontWeight.w800, color: _muted)),
               ),
-              Text('${index + 1}'.padLeft(2, '0'), style: const TextStyle(fontSize: 11, color: Color(0xFF637382), fontFeatures: [FontFeature.tabularFigures()])),
+              Text('${index + 1}'.padLeft(2, '0'), style: const TextStyle(fontSize: 11, color: Color(0xFF637382))),
             ],
           ),
           const SizedBox(height: 12),
