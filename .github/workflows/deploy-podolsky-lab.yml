@@ -23,6 +23,11 @@ jobs:
           node-version: 22
       - name: Install Wrangler
         run: npm install --global wrangler
+      - name: Verify Cloudflare access
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler whoami
       - name: Deploy Worker
         working-directory: cloudflare/podolsky-lab
         env:
