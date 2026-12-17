@@ -1,4 +1,4 @@
-name: PODOLSKY Android Release
+name: PODOLSKY OSINT Android Release
 
 # Manual release only. Validation must pass before the APK is packaged.
 on:
@@ -18,7 +18,7 @@ jobs:
       - name: Checkout feature branch
         uses: actions/checkout@v4
         with:
-          ref: feature/podolsky-cloud-brain-v1
+          ref: feature/podolsky-osint-only
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -143,13 +143,13 @@ jobs:
           "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
           "$BUILD_TOOLS/aapt" dump badging "$APK" | head -n 5
           mkdir -p release-package
-          cp "$APK" release-package/PODOLSKY-AI-1.0.0-release.apk
+          cp "$APK" release-package/PODOLSKY-OSINT-1.0.0-release.apk
           (
             cd release-package
             sha256sum PODOLSKY-AI-1.0.0-release.apk > SHA256SUMS.txt
           )
           cat > release-package/INSTALAR.txt <<'EOF'
-          PODOLSKY AI — APK Android Release
+          PODOLSKY OSINT — APK Android Release
 
           1. Extraia este ficheiro ZIP no telefone.
           2. Localize PODOLSKY-AI-1.0.0-release.apk.
