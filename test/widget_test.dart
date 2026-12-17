@@ -4,13 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:podolsky/main.dart';
 
 void main() {
-  testWidgets('PODOLSKY opens with its assistant identity', (tester) async {
+  testWidgets('PODOLSKY opens with its OSINT identity', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
-        home: AssistantHomePage(initializeDeviceServices: false),
+        home: OsintHomePage(initializeDeviceServices: false),
       ),
     );
-    expect(find.text('PODOLSKY'), findsOneWidget);
-    expect(find.text('À tua espera'), findsOneWidget);
+    expect(find.text('PODOLSKY · OSINT'), findsOneWidget);
+    expect(find.text('CENTRO DE INVESTIGAÇÃO DIGITAL'), findsOneWidget);
+    expect(find.textContaining('Escreve um IP'), findsOneWidget);
   });
 }
